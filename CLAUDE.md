@@ -155,9 +155,19 @@ Estas regras vêm de atritos que se repetiram entre sessões. Valem também para
 - Todo plano traz uma tabela "Modelo por tarefa", com a complexidade de cada tarefa e quem implementa e quem revisa, pela regra de "Subagentes de implementação".
 - Uma sessão sem `TODO.md` (na nuvem, ou num clone limpo) não consegue fechar item do backlog. Ela escreve, no corpo do commit de merge, a linha `Backlog: não conferido`. A próxima sessão local procura essa linha com `git log --grep="Backlog: não conferido"`, confere o `TODO.md` contra esses merges e registra a conferência no cabeçalho do arquivo.
 
+### Papéis dos modelos
+
+Opus e Fable gerenciam. Sonnet e Haiku executam.
+
+- **Gerente (Opus ou Fable).** O gerente conversa com o usuário e planeja. Ele divide o trabalho em tarefas e despacha os subagentes. Ele revisa o diff e a saída dos comandos. Quando algo está errado, ele devolve a tarefa ao executor. Ele entrega a parte final: merge, release, deploy e relatório. O gerente não edita código e não escreve teste.
+- **Executor (Sonnet ou Haiku).** O executor faz todo o trabalho de consultor. Ele edita código e escreve testes. Ele roda a suíte. Ele procura arquivos e lê documentação. Ele monta mockups, roda a varredura com Playwright e investiga bugs.
+- **Sessão principal em Sonnet ou Haiku.** Nesse caso, a sessão executa, mas não revisa a si mesma. A revisão final e a auditoria do diff vão para um subagente com `model: opus`.
+- **Fable não executa código do projeto.** Numa sessão Fable, até `npm test`, `npm run build`, `npm run release` e `npm run deploy` rodam num subagente executor. O Fable lê a saída e decide. Numa sessão Opus, o gerente pode rodar esses comandos de entrega e de verificação ele mesmo.
+- **Sempre a versão mais recente.** Todo despacho passa o parâmetro `model` explícito, com o alias da família: `sonnet`, `haiku`, `opus` ou `fable`. O alias aponta sempre para a versão mais recente. Nunca fixe um ID de versão antiga. Isso vale também para o `agent()` dos workflows. Os IDs atuais estão no bloco de ambiente de cada sessão.
+
 ### Subagentes de implementação
 
-- A escolha do modelo é fixa. Tarefa complexa: Sonnet implementa. Todo o resto: Haiku implementa. Opus revisa tudo, inclusive a revisão final do branch. Sonnet revisa também as tarefas de complexidade intermediária, antes do Opus.
+- A escolha do modelo é fixa. Tarefa complexa: Sonnet implementa. Todo o resto: Haiku implementa. O gerente revisa tudo, inclusive a revisão final do branch — na própria sessão ou num subagente Opus. Sonnet revisa também as tarefas de complexidade intermediária, antes do gerente.
 - O plano marca a complexidade de cada tarefa (simples, intermediária ou complexa). Quem executa não reavalia a complexidade na hora.
 - Uma tarefa é complexa quando muda `src/db/`, `src/backup/`, uma função de `src/domain/`, ou um componente usado por três telas ou mais. É intermediária quando muda mais de um arquivo de `src/ui/` ou um guard de `scripts/`. O resto é simples.
 - O subagente roda a suíte completa (`npm test`) antes de dizer que terminou. Rodar só o arquivo que ele mexeu não basta.
