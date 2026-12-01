@@ -3,6 +3,13 @@
 Histórico de versões do Flow. Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/),
 com uma seção por versão contendo apenas o que foi **Adicionado**, **Alterado** ou **Removido**.
 
+## [0.76.0] - 2026-12-01
+
+### Alterado
+
+- O botão Lançar fica sempre à vista, preso acima da barra de navegação, mesmo com o formulário cheio.
+  - Logo acima dele, uma frase diz o que falta preencher.
+
 ## [0.75.0] - 2026-11-19
 
 ### Adicionado

@@ -1,2 +1,0 @@
-- O botão Lançar fica sempre à vista, preso acima da barra de navegação, mesmo com o formulário cheio.
-  - Logo acima dele, uma frase diz o que falta preencher.
