@@ -932,7 +932,7 @@ it('Hoje mostra o mesmo disponível e o mesmo "Reservado" nos dois modos (3800,0
   const reserva = reservaDaVisao(dados.bancos, ids);
   // Disponível de hoje: mesma regra de `deHoje`, sobre a série descontada.
   const deHojeDisp = serieDisp.filter((s) => s.data <= hoje).at(-1);
-  const emReposicao = bancosAbaixoDaReserva(ids, dados, hoje);
+  const emReposicao = bancosAbaixoDaReserva(ids, dados);
   // Na visão casa, o disponível de cada box: o saldo dela menos a reserva dos bancos dela.
   const saldosBoxesDisp = saldosBoxes.map((s) => ({
     ...s, saldoEfetivo: s.saldoEfetivo - reservaDaVisao(dados.bancos, [s.boxId]),
@@ -1249,8 +1249,8 @@ na exibição, por `descontarReserva`, sobre a série que `projetarBoxes` devolv
   e `saldoComCenarios`, em todos os dias, inclusive os passados. A reserva é uma constante: o
   gráfico não salta no dia em que ela foi criada. Com reserva `0` devolve a própria série. O
   disponível pode ficar negativo.
-- `bancosAbaixoDaReserva(boxIds, dados, hoje)` lista os bancos cujo saldo calculado de hoje
-  (`saldoCalculadoBanco`, sem lançamentos depois de hoje) é menor que a reserva, com quanto
+- `bancosAbaixoDaReserva(boxIds, dados)` lista os bancos cujo saldo calculado (o mesmo de Ajustes → Bancos)
+  (`saldoCalculadoBanco`) é menor que a reserva, com quanto
   falta. Banco sem saldo informado não entra.
 
 Mostram o disponível: o card Saldo hoje, o projetado e o gráfico da tela Hoje; o Saldo hoje, o
@@ -1363,3 +1363,7 @@ Esta tarefa também confere o gesto de toque real (`touch-action`) só se o rote
 5. **Hoje antes da data do saldo inicial: aceito.** A série não tem dia até hoje, então o card mostra R$ 0,00, mesmo com reserva, e a linha "Reservado" aparece.
 6. **Validação do backup: aceita.** Hoje `validarBackup` não valida nenhum campo individual de banco. O plano valida só `reservaCent`, sem tornar nenhuma outra checagem mais frouxa.
 7. **Invariante do dossiê: aceito.** `banco.reservaCent` entra em `valoresMonetariosDe`. O plano manda rodar `npm run dossie` e conferir que a mudança é só o rótulo do invariante.
+
+## Ajuste pós-revisão da tarefa 2 (2026-12-01)
+
+`bancosAbaixoDaReserva` passou a ser `(boxIds, dados)`, sem `hoje`. O aviso usa o mesmo `saldoCalculadoBanco` de Ajustes → Bancos, sem corte por data, para as duas telas nunca discordarem. `reservaDaVisao` trata reserva negativa como zero. Os trechos de código da tarefa 2 acima mostram a versão original; vale o código commitado (02a0ad1).
