@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { limparDb } from '../test-setup';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { db } from '../db/database';
 import * as repo from '../db/repo';
@@ -45,6 +45,15 @@ describe('Lançar no modo Simples', () => {
     expect(screen.queryByText('Banco')).toBeNull();
     expect(screen.queryByRole('button', { name: 'mercado' })).toBeNull();
     expect(screen.queryByLabelText(/Viagem/)).toBeNull();
+  });
+
+  it('o botão Lançar do Simples fica no rodapé fixo', async () => {
+    await prepararSimples();
+    const { container } = render(<TelaLancar />);
+    const rodape = container.querySelector('.lancar-rodape') as HTMLElement;
+    expect(rodape).not.toBeNull();
+    expect(rodape).toHaveAttribute('data-rodape-fixo');
+    expect(within(rodape).getByRole('button', { name: 'Lançar' })).toBeInTheDocument();
   });
 
   it('usa a categoria do lançamento anterior com a mesma descrição', async () => {

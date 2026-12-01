@@ -416,6 +416,7 @@ label: Data
 24/01/2026
 label: Nota (opcional)
 label: Marcar como previsto
+Digite um valor maior que zero.
 button: Lançar
 ```
 
@@ -928,6 +929,7 @@ label: Data
 28/01/2026
 label: Nota (opcional)
 label: Marcar como previsto
+Digite um valor maior que zero.
 button: Lançar
 ```
 
@@ -1543,6 +1545,7 @@ label: Data
 10/02/2026
 label: Nota (opcional)
 label: Marcar como previsto
+Digite um valor maior que zero.
 button: Lançar
 ```
 
@@ -2081,6 +2084,7 @@ label: Data
 20/06/2026
 label: Nota (opcional)
 label: Marcar como previsto
+Digite um valor maior que zero.
 button: Lançar
 ```
 
@@ -2639,6 +2643,7 @@ label: Data
 label: Nota (opcional)
 label: Marcar como previsto
 label: Viagem: praia
+Digite um valor maior que zero.
 button: Lançar
 ```
 
@@ -3149,6 +3154,7 @@ label: Data
 12/09/2026
 label: Nota (opcional)
 label: Marcar como previsto
+Digite um valor maior que zero.
 button: Lançar
 ```
 
@@ -3638,6 +3644,7 @@ label: Data
 15/10/2026
 label: Nota (opcional)
 label: Marcar como previsto
+Digite um valor maior que zero.
 button: Lançar
 ```
 
@@ -4090,6 +4097,7 @@ label: Data
 30/11/2026
 label: Nota (opcional)
 label: Marcar como previsto
+Digite um valor maior que zero.
 button: Lançar
 ```
 
