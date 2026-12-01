@@ -33,6 +33,25 @@ it('lança um gasto em 3 interações: valor, categoria, Lançar', async () => {
   expect(lancs[0]).toMatchObject({ valor: 1234, data: '2026-07-02', status: 'efetivo', origem: 'manual' });
 });
 
+it('o botão Lançar e a dica do que falta ficam no rodapé fixo, com a dica antes do botão', async () => {
+  const agora = agoraISO();
+  const box = { id: novoId(), nome: 'eitor', saldoInicial: 0, dataSaldoInicial: '2026-01-01', criadoEm: agora, alteradoEm: agora };
+  await repo.salvarBox(box);
+  await repo.salvarCategoria({ boxId: box.id, nome: 'cartão', tipo: 'gasto', ordem: 0 });
+  await useApp.getState().iniciar();
+  useApp.setState({ boxSel: box.id, hoje: '2026-07-02' });
+
+  const { container } = render(<TelaLancar />);
+  await userEvent.type(screen.getByLabelText('Valor'), '12,34');
+
+  const rodape = container.querySelector('.lancar-rodape') as HTMLElement;
+  expect(rodape).not.toBeNull();
+  expect(rodape).toHaveAttribute('data-rodape-fixo');
+  const dica = within(rodape).getByText('Escolha uma categoria para lançar.');
+  const botao = within(rodape).getByRole('button', { name: 'Lançar' });
+  expect(dica.compareDocumentPosition(botao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
 it('bloqueia o lançamento quando a data é limpa', async () => {
   const agora = agoraISO();
   const box = { id: novoId(), nome: 'eitor', saldoInicial: 0, dataSaldoInicial: '2026-01-01', criadoEm: agora, alteradoEm: agora };
@@ -279,7 +298,7 @@ it('sem categoria na box, diz o que falta em vez de só desabilitar o botão', a
   expect(screen.getByText('Nenhuma categoria nesta box — crie em Ajustes, Categorias.')).toBeInTheDocument();
 });
 
-it('com categoria mas sem valor, não mostra aviso — o campo Valor já abre em foco', async () => {
+it('com categoria mas sem valor, a dica pede o valor desde a abertura; com valor, pede a categoria', async () => {
   const agora = agoraISO();
   const box = { id: novoId(), nome: 'eitor', saldoInicial: 0, dataSaldoInicial: '2026-01-01', criadoEm: agora, alteradoEm: agora };
   await repo.salvarBox(box);
@@ -290,10 +309,11 @@ it('com categoria mas sem valor, não mostra aviso — o campo Valor já abre em
   render(<TelaLancar />);
 
   expect(screen.getByRole('button', { name: 'Lançar' })).toBeDisabled();
-  expect(screen.queryByText('Digite um valor.')).not.toBeInTheDocument();
-  // com valor, o aviso seguinte aparece sozinho
+  expect(screen.getByText('Digite um valor para lançar.')).toBeInTheDocument();
+  // com valor, a dica seguinte aparece sozinha
   await userEvent.type(screen.getByLabelText('Valor'), '10,00');
-  expect(screen.getByText('Escolha uma categoria.')).toBeInTheDocument();
+  expect(screen.queryByText('Digite um valor para lançar.')).not.toBeInTheDocument();
+  expect(screen.getByText('Escolha uma categoria para lançar.')).toBeInTheDocument();
 });
 
 it('consome o rascunho: preenche valor, categoria e tipo, e limpa o rascunho', async () => {

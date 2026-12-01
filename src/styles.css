@@ -366,6 +366,7 @@ table.tabela th:first-child, table.tabela td:first-child {
   .sheet-backdrop { align-items: center; }
   .sheet { border-radius: 24px; }
   .importar-rodape { padding-bottom: 24px; }
+  .lancar-rodape { bottom: 0; }
   .aviso-atualizacao-pista { left: 190px; bottom: 24px; }
   .retorno-pista { left: 190px; bottom: 24px; }
 }
@@ -726,6 +727,15 @@ table.tabela th:first-child, table.tabela td:first-child {
   padding-top: 20px; padding-bottom: 96px;
   background: linear-gradient(to bottom, transparent, var(--bg) 20px);
 }
+/* ---- Rodapé fixo do Lançar (TelaLancar.tsx) ---- */
+/* Preso logo acima da barra de navegação. NAV_ALTURA = altura da barra: 8px de padding em cima e embaixo, 1px de borda e o botão central de 52px (sobe 14px, mas a barra cresce pela altura dos botões). */
+.lancar-rodape {
+  position: sticky; bottom: calc(55px + env(safe-area-inset-bottom)); z-index: 5;
+  display: flex; flex-direction: column; gap: 8px;
+  padding-top: 20px; padding-bottom: 8px;
+  background: linear-gradient(to bottom, transparent, var(--bg) 20px);
+}
+.lancar-rodape .sub { margin: 0; }
 .nota-item-diferenca > div:first-child > span:first-child,
 .nota-item-diferenca > div:last-child > span:first-child { color: var(--muted); font-weight: 400; }
 

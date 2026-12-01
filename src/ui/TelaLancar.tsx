@@ -121,12 +121,12 @@ export default function TelaLancar() {
 
   // Uma frase por vez, na ordem em que a pessoa preenche — dizer tudo que falta de uma vez
   // vira ruído, e o campo seguinte já vai aparecer sozinho quando o anterior for resolvido.
-  // Sem valor, nada: o campo Valor já abre em foco, e a frase aparecia antes de qualquer toque.
+  // Sem valor, a frase pede o valor: o rodapé fixo mostra a dica desde a abertura da tela (mockup aprovado do item 43).
   const oQueFalta = categorias.length === 0
     ? 'Nenhuma categoria nesta box — crie em Ajustes, Categorias.'
-    : cents === 0 ? ''
-      : categoriaId == null ? 'Escolha uma categoria.'
-        : data === '' ? 'Escolha uma data.'
+    : cents === 0 ? 'Digite um valor para lançar.'
+      : categoriaId == null ? 'Escolha uma categoria para lançar.'
+        : data === '' ? 'Escolha uma data para lançar.'
           : '';
 
   // Categoria que o Simples vai usar, sem criar nada: o atalho dos Frequentes (se ainda vale), a da
@@ -235,9 +235,11 @@ export default function TelaLancar() {
             <label htmlFor="nota">Do que foi? (opcional)</label>
             <input id="nota" value={nota} onChange={(e) => setNota(e.target.value)} />
           </div>
-          <button className="botao botao-primario" disabled={!valido} onClick={() => lancarSimples()} style={{ padding: 14 }}>
-            Lançar
-          </button>
+          <div className="lancar-rodape" data-rodape-fixo>
+            <button className="botao botao-primario" disabled={!valido} onClick={() => lancarSimples()} style={{ padding: 14 }}>
+              Lançar
+            </button>
+          </div>
         </>
       ) : boxId != null && (
         <>
@@ -289,12 +291,14 @@ export default function TelaLancar() {
               )
               : <LinhaOrcamentoViagem orcamentoCent={viagemAtiva.orcamentoCent!} gastoCent={gastoAtual} />;
           })()}
-          <button className="botao botao-primario" disabled={!valido} onClick={() => lancar()} style={{ padding: 14 }}>
-            Lançar
-          </button>
           {/* Botão desabilitado sem explicação deixa a pessoa sem saber o que falta — e quem
               acabou de instalar cai justamente no caso "não há categoria nenhuma". */}
-          {!valido && oQueFalta && <p className="sub">{oQueFalta}</p>}
+          <div className="lancar-rodape" data-rodape-fixo>
+            {!valido && oQueFalta && <p className="sub">{oQueFalta}</p>}
+            <button className="botao botao-primario" disabled={!valido} onClick={() => lancar()} style={{ padding: 14 }}>
+              Lançar
+            </button>
+          </div>
         </>
       )}
       <ConfirmarRepetidoSheet

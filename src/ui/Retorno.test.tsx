@@ -133,3 +133,45 @@ it('sheet quase da altura da tela não empurra o aviso para fora da janela', asy
   await waitFor(() => expect(screen.getByRole('status').style.bottom).toBe('684px'));
   sheet.remove();
 });
+
+function rodapeFalso(topo: number) {
+  const el = document.createElement('div');
+  el.setAttribute('data-rodape-fixo', '');
+  vi.spyOn(el, 'getBoundingClientRect').mockReturnValue({ top: topo } as DOMRect);
+  document.body.appendChild(el);
+  return el;
+}
+
+it('com rodapé fixo na tela, a pista sobe para 8 px acima do topo do rodapé', async () => {
+  vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(744);
+  const rodape = rodapeFalso(600);
+  render(<Retorno />);
+  act(() => useApp.getState().avisar('Lançado'));
+  // 744 - 600 + 8 = 152
+  await waitFor(() => expect(screen.getByRole('status').style.bottom).toBe('152px'));
+  rodape.remove();
+});
+
+it('com sheet e rodapé fixo, vale o mais alto', async () => {
+  vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(744);
+  const rodape = rodapeFalso(600);
+  const sheet = abrirSheetFalso(400);
+  render(<Retorno />);
+  act(() => useApp.getState().avisar('Lançado'));
+  // sheet mais alto: 744 - 400 + 8 = 352
+  await waitFor(() => expect(screen.getByRole('status').style.bottom).toBe('352px'));
+  sheet.remove();
+  rodape.remove();
+});
+
+it('rodapé fixo mais alto que o sheet: vale o rodapé', async () => {
+  vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(744);
+  const rodape = rodapeFalso(300);
+  const sheet = abrirSheetFalso(500);
+  render(<Retorno />);
+  act(() => useApp.getState().avisar('Lançado'));
+  // 744 - 300 + 8 = 452
+  await waitFor(() => expect(screen.getByRole('status').style.bottom).toBe('452px'));
+  sheet.remove();
+  rodape.remove();
+});
