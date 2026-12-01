@@ -449,12 +449,26 @@ export async function excluirViagem(id: ID): Promise<void> {
   });
 }
 
+/** Reserva do banco: `null`, ausente e `0` viram `null` (sem reserva). Valor negativo ou não
+ *  inteiro é erro de quem chama: o formulário só produz centavos inteiros sem sinal. */
+function normalizarReserva(v: number | null | undefined): number | null {
+  if (v == null || v === 0) return null;
+  if (!Number.isInteger(v) || v < 0) {
+    throw new Error('A reserva precisa ser um valor inteiro em centavos, sem sinal negativo.');
+  }
+  return v;
+}
+
 export interface NovoBanco { boxId: ID; nome: string; ordem: number }
 
 export async function salvarBanco(n: NovoBanco | Banco): Promise<Banco> {
   const agora = agoraISO();
   const b: Banco = 'id' in n
-    ? { ...n, alteradoEm: agora }
+    ? {
+      ...n,
+      ...(n.reservaCent !== undefined ? { reservaCent: normalizarReserva(n.reservaCent) } : {}),
+      alteradoEm: agora,
+    }
     : {
       id: novoId(), saldoDeclaradoCent: null, dataSaldoDeclarado: null,
       criadoEm: agora, alteradoEm: agora, ...n,
@@ -468,10 +482,14 @@ export async function salvarBanco(n: NovoBanco | Banco): Promise<Banco> {
 
 export async function atualizarBanco(
   id: ID,
-  patch: Partial<Pick<Banco, 'nome' | 'ordem' | 'saldoDeclaradoCent' | 'dataSaldoDeclarado'>>,
+  patch: Partial<Pick<Banco, 'nome' | 'ordem' | 'saldoDeclaradoCent' | 'dataSaldoDeclarado' | 'reservaCent'>>,
 ): Promise<void> {
+  // Valida antes de abrir a transação: um valor inválido não pode gravar o resto do patch.
+  const campos = 'reservaCent' in patch
+    ? { ...patch, reservaCent: normalizarReserva(patch.reservaCent) }
+    : patch;
   await db.transaction('rw', db.bancos, db.config, async () => {
-    await db.bancos.update(id, { ...patch, alteradoEm: agoraISO() });
+    await db.bancos.update(id, { ...campos, alteradoEm: agoraISO() });
     await marcarMudanca();
   });
 }

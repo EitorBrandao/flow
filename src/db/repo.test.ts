@@ -1295,6 +1295,59 @@ describe('bancos', () => {
     });
   });
 
+  it('atualizarBanco grava a reserva em centavos e mantém o resto do banco', async () => {
+    const { box } = await boxECategoria();
+    const banco = await repo.salvarBanco({ boxId: box.id, nome: 'Banco Um', ordem: 0 });
+    await repo.atualizarBanco(banco.id, { saldoDeclaradoCent: 50000, dataSaldoDeclarado: '2026-08-05' });
+    await repo.atualizarBanco(banco.id, { reservaCent: 30000 });
+    const gravado = await db.bancos.get(banco.id);
+    expect(gravado?.reservaCent).toBe(30000);
+    expect(gravado?.saldoDeclaradoCent).toBe(50000);
+    expect(gravado?.nome).toBe('Banco Um');
+  });
+
+  it('atualizarBanco sem reservaCent no patch não mexe na reserva', async () => {
+    const { box } = await boxECategoria();
+    const banco = await repo.salvarBanco({ boxId: box.id, nome: 'Banco Um', ordem: 0 });
+    await repo.atualizarBanco(banco.id, { reservaCent: 30000 });
+    await repo.atualizarBanco(banco.id, { nome: 'Banco Dois' });
+    expect((await db.bancos.get(banco.id))?.reservaCent).toBe(30000);
+  });
+
+  it('atualizarBanco normaliza reserva zero e reserva nula para null', async () => {
+    const { box } = await boxECategoria();
+    const banco = await repo.salvarBanco({ boxId: box.id, nome: 'Banco Um', ordem: 0 });
+    await repo.atualizarBanco(banco.id, { reservaCent: 30000 });
+    await repo.atualizarBanco(banco.id, { reservaCent: 0 });
+    expect((await db.bancos.get(banco.id))?.reservaCent).toBeNull();
+    await repo.atualizarBanco(banco.id, { reservaCent: 30000 });
+    await repo.atualizarBanco(banco.id, { reservaCent: null });
+    expect((await db.bancos.get(banco.id))?.reservaCent).toBeNull();
+  });
+
+  it('atualizarBanco recusa reserva negativa ou não inteira e não grava nada', async () => {
+    const { box } = await boxECategoria();
+    const banco = await repo.salvarBanco({ boxId: box.id, nome: 'Banco Um', ordem: 0 });
+    await repo.atualizarBanco(banco.id, { reservaCent: 30000 });
+    await expect(repo.atualizarBanco(banco.id, { reservaCent: -1 })).rejects.toThrow(/reserva/);
+    await expect(repo.atualizarBanco(banco.id, { reservaCent: 10.5 })).rejects.toThrow(/reserva/);
+    await expect(repo.atualizarBanco(banco.id, { reservaCent: Number.NaN })).rejects.toThrow(/reserva/);
+    await expect(repo.atualizarBanco(banco.id, { nome: 'Outro', reservaCent: -5 })).rejects.toThrow(/reserva/);
+    const gravado = await db.bancos.get(banco.id);
+    expect(gravado?.reservaCent).toBe(30000);
+    expect(gravado?.nome).toBe('Banco Um');
+  });
+
+  it('salvarBanco com um Banco inteiro normaliza a reserva zero para null', async () => {
+    const { box } = await boxECategoria();
+    const banco = await repo.salvarBanco({ boxId: box.id, nome: 'Banco Um', ordem: 0 });
+    await repo.salvarBanco({ ...banco, reservaCent: 0 });
+    expect((await db.bancos.get(banco.id))?.reservaCent).toBeNull();
+    await repo.salvarBanco({ ...banco, reservaCent: 12345 });
+    expect((await db.bancos.get(banco.id))?.reservaCent).toBe(12345);
+    await expect(repo.salvarBanco({ ...banco, reservaCent: -3 })).rejects.toThrow(/reserva/);
+  });
+
   it('excluirBanco limpa o bancoId dos cartões que apontavam para ele', async () => {
     const { box } = await boxECategoria();
     const banco = await repo.salvarBanco({ boxId: box.id, nome: 'Banco Um', ordem: 0 });

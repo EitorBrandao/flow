@@ -33,6 +33,10 @@ export interface Banco extends Entidade {
   saldoDeclaradoCent: number | null;
   dataSaldoDeclarado: ISODate | null;
   padrao?: boolean;
+  /** Reserva: valor fixo que fica sempre neste banco. O Flow não o conta como disponível
+   *  (`descontarReserva`, `domain/reserva.ts`). Centavos inteiros, sempre >= 0. Ausente, `null`
+   *  e `0` significam sem reserva; a gravação normaliza `0` para `null`. */
+  reservaCent?: number | null;
 }
 
 export interface Categoria extends Entidade {
