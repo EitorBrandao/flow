@@ -742,12 +742,12 @@ describe('reserva por banco', () => {
     el?.tagName === 'P' && plano(el.textContent ?? '') === plano(esperado);
   const saldoGrande = (c: HTMLElement) => plano(c.querySelector('.saldo-grande')?.textContent ?? '');
 
-  /** Box com 1.000,00 (100000) desde 01/01/2026, hoje 02/07/2026, e um banco "Azul". */
+  /** Box com 1.000,00 (100000) desde 01/01/2026, hoje 02/07/2026, e um banco "Banco Azul". */
   async function montar(reservaCent: number | null, declaradoCent: number | null = null) {
     const agora = agoraISO();
     const box = { id: novoId(), nome: 'carteira', saldoInicial: 100000, dataSaldoInicial: '2026-01-01', criadoEm: agora, alteradoEm: agora };
     await repo.salvarBox(box);
-    const banco = await repo.salvarBanco({ boxId: box.id, nome: 'Azul', ordem: 0 });
+    const banco = await repo.salvarBanco({ boxId: box.id, nome: 'Banco Azul', ordem: 0 });
     if (reservaCent != null) await repo.atualizarBanco(banco.id, { reservaCent });
     if (declaradoCent != null) await repo.atualizarBanco(banco.id, { saldoDeclaradoCent: declaradoCent, dataSaldoDeclarado: '2026-06-01' });
     await useApp.getState().iniciar();
@@ -758,21 +758,21 @@ describe('reserva por banco', () => {
   it('o card Saldo hoje mostra o disponível e a linha "Reservado" (1.000,00 − 300,00 = 700,00)', async () => {
     await montar(30000);
     const { container } = render(<TelaHoje />);
-    expect(saldoGrande(container)).toBe('R$ 700,00');
+    expect(saldoGrande(container)).toBe(plano(formatarBRL(70000)));
     expect(screen.getByText(textoDoP(`Reservado: ${formatarBRL(30000)}`))).toBeInTheDocument();
   });
 
   it('sem reserva o card não muda e a linha "Reservado" não aparece', async () => {
     await montar(null);
     const { container } = render(<TelaHoje />);
-    expect(saldoGrande(container)).toBe('R$ 1.000,00');
+    expect(saldoGrande(container)).toBe(plano(formatarBRL(100000)));
     expect(screen.queryByText(/Reservado:/)).not.toBeInTheDocument();
   });
 
-  it('reserva maior que o saldo deixa o disponível negativo, com o sinal (1.000,00 − 1.500,00 = −500,00)', async () => {
+  it('reserva maior que o saldo deixa o disponível negativo, com o sinal (1.000,00 − 1500,00 = −500,00)', async () => {
     await montar(150000);
     const { container } = render(<TelaHoje />);
-    expect(saldoGrande(container)).toBe('−R$ 500,00');
+    expect(saldoGrande(container)).toBe(plano(formatarSaldo(-50000)));
     expect(container.querySelector('.saldo-grande')).toHaveClass('negativo');
   });
 
@@ -784,7 +784,7 @@ describe('reserva por banco', () => {
     await useApp.getState().recarregar();
     useApp.setState({ boxSel: box.id, hoje: '2026-07-02' });
     const { container } = render(<TelaHoje />);
-    expect(saldoGrande(container)).toBe('R$ 700,00');
+    expect(saldoGrande(container)).toBe(plano(formatarBRL(70000)));
     expect(screen.getByText(textoDoP(`projetado: ${formatarBRL(90000)}`))).toBeInTheDocument();
     // o delta é a diferença entre dois saldos descontados: continua 200,00
     expect(container.querySelector('.delta')?.textContent).toMatch(/200,00 nos próximos 28 dias/);
@@ -796,15 +796,15 @@ describe('reserva por banco', () => {
     const bruno = { id: novoId(), nome: 'bruno', saldoInicial: 50000, dataSaldoInicial: '2026-01-01', criadoEm: agora, alteradoEm: agora };
     await repo.salvarBox(ana);
     await repo.salvarBox(bruno);
-    const bA = await repo.salvarBanco({ boxId: ana.id, nome: 'Azul', ordem: 0 });
+    const bA = await repo.salvarBanco({ boxId: ana.id, nome: 'Banco Azul', ordem: 0 });
     const bB = await repo.salvarBanco({ boxId: bruno.id, nome: 'Verde', ordem: 0 });
     await repo.atualizarBanco(bA.id, { reservaCent: 20000 });
     await repo.atualizarBanco(bB.id, { reservaCent: 10000 });
     await useApp.getState().iniciar();
     useApp.setState({ boxSel: 'casa', hoje: '2026-07-02', retorno: null });
     const { container } = render(<TelaHoje />);
-    // total: 1.500,00 − 300,00 = 1.200,00; ana 1.000,00 − 200,00 = 800,00; bruno 500,00 − 100,00 = 400,00
-    expect(saldoGrande(container)).toBe('R$ 1.200,00');
+    // total: 1500,00 − 300,00 = 1200,00; ana 1.000,00 − 200,00 = 800,00; bruno 500,00 − 100,00 = 400,00
+    expect(saldoGrande(container)).toBe(plano(formatarBRL(120000)));
     const linhas = [...container.querySelectorAll('.linha-topo')].map((l) => plano(l.textContent ?? ''));
     expect(linhas).toContain(`ana${formatarBRL(80000)}`.replace(/\s/g, ' '));
     expect(linhas).toContain(`bruno${formatarBRL(40000)}`.replace(/\s/g, ' '));
@@ -839,6 +839,16 @@ describe('reserva por banco', () => {
     expect(screen.getByRole('tab', { name: 'Conferir' })).toHaveAttribute('aria-selected', 'true');
   });
 
+  it('no modo Simples o aviso aparece, mas sem o link "Ver a conferência →"', async () => {
+    const { box } = await montar(30000, 20000);
+    await repo.salvarModo('hoje', 'simples');
+    await useApp.getState().iniciar();
+    useApp.setState({ boxSel: box.id, hoje: '2026-07-02', retorno: null });
+    render(<TelaHoje />);
+    expect(screen.getByText('Reserva · repor')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ver a conferência →' })).not.toBeInTheDocument();
+  });
+
   it('o aviso não aparece com saldo igual à reserva, nem com banco sem saldo informado, nem sem reserva', async () => {
     await montar(30000, 30000);
     const { unmount } = render(<TelaHoje />);
@@ -865,7 +875,7 @@ describe('reserva por banco', () => {
     useApp.setState({ boxSel: box.id, hoje: '2026-07-02' });
     render(<TelaHoje />);
     expect(screen.getByText('Reserva · repor')).toBeInTheDocument();
-    // Verde (800,00) repõe 100,00 no Azul: Azul chega a 300,00, igual à reserva
+    // Verde (800,00) repõe 100,00 no Banco Azul: o Banco Azul chega a 300,00, igual à reserva
     await repo.transferirEntreBancos(outro.id, banco.id, 10000, '2026-07-02');
     await useApp.getState().recarregar();
     useApp.setState({ hoje: '2026-07-02' });
@@ -876,10 +886,10 @@ describe('reserva por banco', () => {
 
 A assinatura real é `transferirEntreBancos(bancoOrigemId, bancoDestinoId, valorCent, data)`; o teste a usa assim. O `import { limparDb } from '../test-setup'` já existe no topo do arquivo.
 
-Em `src/ui/modos.consistencia.test.tsx`, acrescente depois do teste `'Hoje mostra o mesmo saldo grande nos dois modos (R$ 3.800,00)'`:
+Em `src/ui/modos.consistencia.test.tsx`, importe `formatarBRL` de `'../domain/money'` e acrescente depois do teste `'Hoje mostra o mesmo saldo grande nos dois modos'`:
 
 ```tsx
-it('Hoje mostra o mesmo disponível e o mesmo "Reservado" nos dois modos (3.800,00 − 300,00 = 3.500,00)', async () => {
+it('Hoje mostra o mesmo disponível e o mesmo "Reservado" nos dois modos (3800,00 − 300,00 = 3500,00)', async () => {
   const { box } = await montar();
   const banco = await repo.salvarBanco({ boxId: box.id, nome: 'Azul', ordem: 0 });
   await repo.atualizarBanco(banco.id, { reservaCent: 30000 });
@@ -893,8 +903,8 @@ it('Hoje mostra o mesmo disponível e o mesmo "Reservado" nos dois modos (3.800,
     lidos.push({ saldo: textoSaldoGrande(container)?.replace(/\s/g, ' ') ?? null, reservado });
     unmount();
   }
-  expect(lidos[0].saldo).toBe('R$ 3.500,00');
-  expect(lidos[0].reservado).toMatch(/^Reservado: R\$ 300,00$/);
+  expect(lidos[0].saldo).toBe(formatarBRL(350000).replace(/\s/g, ' '));
+  expect(lidos[0].reservado).toBe(`Reservado: ${formatarBRL(30000)}`.replace(/\s/g, ' '));
   expect(lidos[1]).toEqual(lidos[0]);
 });
 ```
@@ -937,21 +947,23 @@ Troque a linha de `janela` para usar a série descontada:
 
 (`janela` só alimenta o delta e o `BalanceChart`. Confirme com `grep -n "janela" src/ui/TelaHoje.tsx`; se aparecer outro uso, pare e avise.)
 
-(d) Aviso de reposição. Dentro do ramo `primeiroUso ? <PrimeiroUso /> : (<> ... </>)`, como primeiro filho do fragmento, antes de `<div className="card">` do Saldo hoje:
+(d) Aviso de reposição. O link "Ver a conferência →" só aparece no modo Avançado (`!simples`, variável que `TelaHoje` já tem): no Simples a conferência é de campo único e o link não leva a lugar útil. O card continua visível nos dois modos. Dentro do ramo `primeiroUso ? <PrimeiroUso /> : (<> ... </>)`, como primeiro filho do fragmento, antes de `<div className="card">` do Saldo hoje:
 
 ```tsx
             {emReposicao.length > 0 && (
               <div className="card pendentes-resumo">
                 <div className="secao">
                   <span className="rotulo">Reserva · repor</span>
-                  <button type="button" className="acao pendentes-resumo-ver" onClick={() => setAbaHoje('conferir')}>
-                    Ver a conferência →
-                  </button>
+                  {!simples && (
+                    <button type="button" className="acao pendentes-resumo-ver" onClick={() => setAbaHoje('conferir')}>
+                      Ver a conferência →
+                    </button>
+                  )}
                 </div>
                 {emReposicao.map(({ banco, faltaCent }) => (
                   <div className="pendentes-resumo-linha" key={banco.id}>
                     <span className="cresce">
-                      {`Banco ${banco.nome} está ${formatarBRL(faltaCent)} abaixo da reserva — transfira para repor.`}
+                      {`${banco.nome} está ${formatarBRL(faltaCent)} abaixo da reserva — transfira para repor.`}
                     </span>
                   </div>
                 ))}
@@ -1018,7 +1030,7 @@ describe('reserva por banco no Fluxo', () => {
     const { container } = render(<TelaFluxo />);
     await abrirGrafico();
     const previa = container.querySelector('.grafico-previa-saldo') as HTMLElement;
-    expect(plano(previa.querySelector('.saldo-grande')?.textContent ?? '')).toBe('R$ 700,00');
+    expect(plano(previa.querySelector('.saldo-grande')?.textContent ?? '')).toBe(plano(formatarBRL(70000)));
     expect(plano(previa.textContent ?? '')).toContain(plano(`Reservado: ${formatarBRL(30000)}`));
   });
 
@@ -1029,7 +1041,7 @@ describe('reserva por banco no Fluxo', () => {
     const { container } = render(<TelaFluxo />);
     await abrirGrafico();
     const previa = container.querySelector('.grafico-previa-saldo') as HTMLElement;
-    expect(plano(previa.querySelector('.saldo-grande')?.textContent ?? '')).toBe('R$ 1.000,00');
+    expect(plano(previa.querySelector('.saldo-grande')?.textContent ?? '')).toBe(plano(formatarBRL(100000)));
     expect(previa.textContent).not.toMatch(/Reservado/);
   });
 
@@ -1037,14 +1049,14 @@ describe('reserva por banco no Fluxo', () => {
     await comReserva();
     const { container } = render(<TelaFluxo />);
     const dia = container.querySelector('.cabecalho-dia.dia-hoje .total-dia') as HTMLElement;
-    expect(plano(dia.textContent ?? '')).toBe('R$ 700,00');
+    expect(plano(dia.textContent ?? '')).toBe(plano(formatarBRL(70000)));
   });
 });
 ```
 
 Se, na Lista, o dia de hoje não renderizar o `.total-dia` neste cenário (o teste existente mais próximo mostra o formato), ajuste só o seletor, sem mudar o valor esperado.
 
-Em `src/ui/SimuladorSimples.test.tsx`, acrescente no fim (o helper `preparar` devolve `{ box }`; box com 1.000,00 desde 01/09/2026, hoje 15/09/2026):
+Em `src/ui/SimuladorSimples.test.tsx`, importe `formatarBRL` e `formatarSaldo` de `'../domain/money'` e acrescente no fim (o helper `preparar` devolve `{ box }`; box com 1.000,00 desde 01/09/2026, hoje 15/09/2026):
 
 ```tsx
 it('a reserva entra na conta: menor saldo e aviso valem sobre o disponível (1.000,00 − 300,00 = 700,00)', async () => {
@@ -1058,8 +1070,8 @@ it('a reserva entra na conta: menor saldo e aviso valem sobre o disponível (1.0
   // com a reserva: sem a compra 700,00; com a compra 700,00 − 500,00 = 200,00, ainda positivo.
   await preencher('500,00', '2026-10-15');
   await simular();
-  expect(await screen.findByText('R$ 700,00')).toBeInTheDocument();
-  expect(screen.getByText('R$ 200,00')).toBeInTheDocument();
+  expect(await screen.findByText(formatarBRL(70000))).toBeInTheDocument();
+  expect(screen.getByText(formatarBRL(20000))).toBeInTheDocument();
   expect(screen.queryByText(/O saldo ficaria negativo/)).not.toBeInTheDocument();
 });
 
@@ -1073,7 +1085,7 @@ it('a compra que só estoura por causa da reserva avisa saldo negativo (700,00 �
   // sem reserva: 1.000,00 − 800,00 = 200,00, sem aviso. Com a reserva: entra na reserva.
   await preencher('800,00', '2026-10-15');
   await simular();
-  expect(await screen.findByText('−R$ 100,00')).toBeInTheDocument();
+  expect(await screen.findByText(formatarSaldo(-10000))).toBeInTheDocument();
   expect(screen.getByText('O saldo ficaria negativo em 15/10.')).toBeInTheDocument();
 });
 ```
@@ -1261,7 +1273,7 @@ lançamentos futuros, exige uma projeção por banco que o Flow ainda não tem.
 
 Se a seção "Bancos" tiver uma linha "Obrigatórios/Opcionais", acrescente "reserva" à lista de opcionais dela.
 
-(b) `docs/wiki/6-telas.md`. O parser da wiki pede o `[[termo]]` só na primeira ocorrência de cada capítulo: marque `[[reserva]]` uma vez em `6-telas.md` (no item Visão) e escreva "reserva" sem marcação nas outras ocorrências. Na seção "## Hoje", item **Visão** (linha ~17): depois da frase "Depois dele vem o saldo efetivo, em destaque (...)", acrescente: "Com [[reserva]] cadastrada, o saldo em destaque é o disponível (o saldo menos a reserva) e a linha 'Reservado: R$ X' aparece logo abaixo; o projetado, a pílula dos 28 dias e o mini-gráfico seguem o disponível. Na casa, cada box mostra o disponível dela. Quando um banco fica abaixo da reserva, um card 'Reserva · repor' aparece acima do saldo, com uma linha por banco ('Banco X está R$ Y abaixo da reserva — transfira para repor.') e o atalho 'Ver a conferência →'. O card some quando todos os bancos voltam à reserva."
+(b) `docs/wiki/6-telas.md`. O parser da wiki pede o `[[termo]]` só na primeira ocorrência de cada capítulo: marque `[[reserva]]` uma vez em `6-telas.md` (no item Visão) e escreva "reserva" sem marcação nas outras ocorrências. Na seção "## Hoje", item **Visão** (linha ~17): depois da frase "Depois dele vem o saldo efetivo, em destaque (...)", acrescente: "Com [[reserva]] cadastrada, o saldo em destaque é o disponível (o saldo menos a reserva) e a linha 'Reservado: R$ X' aparece logo abaixo; o projetado, a pílula dos 28 dias e o mini-gráfico seguem o disponível. Na casa, cada box mostra o disponível dela. Quando um banco fica abaixo da reserva, um card 'Reserva · repor' aparece acima do saldo, com uma linha por banco ('<nome do banco> está R$ Y abaixo da reserva — transfira para repor.') e, no modo Avançado, o atalho 'Ver a conferência →'. O card some quando todos os bancos voltam à reserva."
 
 No item **Conferir** (linha ~18), no fim, acrescente: "A reserva não entra aqui: o 'Total calculado no Flow' é o saldo real."
 
@@ -1305,11 +1317,11 @@ Esta tarefa não é de subagente. A sessão principal (executor) faz, no fim, pe
 
 Roteiro fixo: rode o roteiro de `scripts/varredura/` com os passos abaixo em `--extra`. Ele mede alinhamento, estouro lateral e alvo de toque, e falha com achado novo.
 
-Passos de `--extra` (dados sintéticos: duas boxes, "ana" com saldo inicial de R$ 1.000,00 e um banco "Azul"; "bruno" com R$ 500,00 e um banco "Verde"):
+Passos de `--extra` (dados sintéticos: duas boxes, "ana" com saldo inicial de R$ 1.000,00 e um banco "Banco Azul"; "bruno" com R$ 500,00 e um banco "Banco Verde"):
 
-1. **Ajustes → Bancos.** Com a box ana selecionada, toque em Editar no banco Azul. Confira o campo "Reserva (opcional)" depois de "Data do saldo", com o texto de ajuda. Digite uma reserva de R$ 300,00 e salve. Confira a linha "Reserva: R$ 300,00" abaixo do saldo, na lista. Capture a edição e a lista.
-2. **Hoje, sem aviso.** Informe o saldo do Azul como R$ 800,00 na conferência. Em Hoje → Visão, confira: o Saldo hoje mostra o disponível, a linha "Reservado: R$ 300,00" aparece logo abaixo, o texto não dança entre as duas linhas, e o card "Reserva · repor" não aparece. Capture.
-3. **Hoje, com aviso.** Informe o saldo do Azul como R$ 200,00. Confira o card "Reserva · repor" acima do Saldo hoje, com a linha "Banco Azul está R$ 100,00 abaixo da reserva — transfira para repor." sem cortar nem estourar a 411 px, e o alvo de toque de "Ver a conferência →" com pelo menos 44 px. Toque no link e confira que abre a aba Conferir. Capture o aviso e a conferência.
+1. **Ajustes → Bancos.** Com a box ana selecionada, toque em Editar no Banco Azul. Confira o campo "Reserva (opcional)" depois de "Data do saldo", com o texto de ajuda. Digite uma reserva de R$ 300,00 e salve. Confira a linha "Reserva: R$ 300,00" abaixo do saldo, na lista. Capture a edição e a lista.
+2. **Hoje, sem aviso.** Informe o saldo do Banco Azul como 800,00 na conferência. Em Hoje → Visão, confira: o Saldo hoje mostra o disponível, a linha "Reservado: R$ 300,00" aparece logo abaixo, o texto não dança entre as duas linhas, e o card "Reserva · repor" não aparece. Capture.
+3. **Hoje, com aviso.** Informe o saldo do Banco Azul como 200,00. Confira o card "Reserva · repor" acima do Saldo hoje, com a linha "Banco Azul está R$ 100,00 abaixo da reserva — transfira para repor." sem cortar nem estourar a 411 px, e o alvo de toque de "Ver a conferência →" com pelo menos 44 px. Toque no link e confira que abre a aba Conferir. Capture o aviso e a conferência.
 4. **Hoje, conferência real.** Em Conferir, confira que "Total calculado no Flow" mostra o saldo real (sem descontar a reserva). Capture.
 5. **Hoje, casa.** Selecione a casa. Confira a lista por box com o disponível de cada uma e a linha "Reservado" com a soma das reservas. Capture.
 6. **Fluxo.** Na aba Gráfico, confira a prévia com "Saldo hoje" e a linha "Reservado: R$ X" sem quebrar o alinhamento de `.grafico-previa-saldo`. Abra o gráfico expandido. Na Lista, confira o saldo do dia de hoje. Capture as três.
@@ -1338,17 +1350,16 @@ Esta tarefa também confere o gesto de toque real (`touch-action`) só se o rote
 | Varredura nas telas Bancos, Hoje e Fluxo | Tarefa 7 |
 | Fora do escopo: previsão por banco, botão de transferir no aviso, reserva em box sem bancos | Não implementado, de propósito |
 
-**Textos de UI exatos da spec, conferidos contra o plano:** "Reserva (opcional)", "Valor que fica sempre neste banco. O Flow não conta esse valor como disponível.", "Reserva: R$ X", "Reservado: R$ X", "Reserva · repor", "Banco X está R$ Y abaixo da reserva — transfira para repor.", "Ver a conferência →".
+**Textos de UI exatos da spec, conferidos contra o plano:** "Reserva (opcional)", "Valor que fica sempre neste banco. O Flow não conta esse valor como disponível.", "Reserva: R$ X", "Reservado: R$ X", "Reserva · repor", "<nome do banco> está R$ Y abaixo da reserva — transfira para repor.", "Ver a conferência →".
 
 **Nomes e tipos:** `reservaCent` (campo), `reservaDaVisao`, `descontarReserva`, `bancosAbaixoDaReserva`, `BancoAbaixoDaReserva { banco, faltaCent }`, `serieDisp`, `deHojeDisp`, `saldosBoxesDisp`, `emReposicao`, `normalizarReserva` — usados com a mesma grafia em todas as tarefas.
 
-## Pontos da spec que o plano sinaliza
+## Pontos da spec decididos pelo gerente (2026-12-01)
 
-Nenhum foi decidido pelo plano como produto. Os executores seguem o texto da spec e avisam o usuário sobre estes pontos:
-
-1. **"Banco X" no aviso.** O plano grava o texto literal `Banco ${nome} está …`. Um banco que já se chama "Banco Um" vira "Banco Banco Um". A spec não diz se "Banco" é prefixo fixo ou só o lugar do nome. O mockup aprovado decide: se o mockup mostrava só o nome, tire o prefixo na tarefa 4 e nos testes.
-2. **Assinatura de `bancosAbaixoDaReserva`.** A spec lista `(bancos, boxIds, lancamentos, hoje)`. O plano usa `(boxIds, dados, hoje)` porque `saldoCalculadoBanco` precisa também de categorias, cartões e bancos.
-3. **Modo Simples e o aviso.** No Simples, "Ver a conferência →" abre uma conferência de campo único, sem linha por banco, e o aviso fala de um banco. A spec manda a reserva valer nos dois modos e não trata o texto do aviso no Simples.
-4. **Box com reserva e sem linha na lista da casa.** `saldosPorBox` omite a box sem saldo próprio e sem lançamentos. Uma reserva nessa box reduz o total do card e não aparece em nenhuma linha por box.
-5. **Hoje antes do início da série.** Se `hoje` vem antes da data do saldo inicial, o card mostra R$ 0,00 (a série não tem dia até hoje), mesmo com reserva, e a linha "Reservado" aparece. A spec não trata o caso.
-6. **Validação do backup.** Hoje `validarBackup` não valida nenhum campo individual de banco. A spec pede só que o campo novo seja validado. O plano valida só `reservaCent`, sem tornar nenhuma outra checagem mais frouxa.
+1. **Texto do aviso: decidido.** `${banco.nome} está ${formatarBRL(faltaCent)} abaixo da reserva — transfira para repor.`, sem prefixo "Banco". No mockup o banco se chamava "Banco Azul", e o fixture dos testes usa esse nome.
+2. **Assinatura de `bancosAbaixoDaReserva`: aceita.** O plano usa `(boxIds, dados, hoje)` no lugar de `(bancos, boxIds, lancamentos, hoje)`, porque `saldoCalculadoBanco` precisa de categorias, cartões e bancos. Lançamentos depois de hoje ficam fora da conta.
+3. **Modo Simples: decidido.** O card de aviso continua aparecendo. O link "Ver a conferência →" só aparece no modo Avançado (`!simples`). Um teste da tarefa 4 trava isto.
+4. **Box sem saldo próprio e sem lançamentos: aceito.** `saldosPorBox` a omite da lista da casa. A reserva dela reduz o total do card e não aparece em nenhuma linha por box.
+5. **Hoje antes da data do saldo inicial: aceito.** A série não tem dia até hoje, então o card mostra R$ 0,00, mesmo com reserva, e a linha "Reservado" aparece.
+6. **Validação do backup: aceita.** Hoje `validarBackup` não valida nenhum campo individual de banco. O plano valida só `reservaCent`, sem tornar nenhuma outra checagem mais frouxa.
+7. **Invariante do dossiê: aceito.** `banco.reservaCent` entra em `valoresMonetariosDe`. O plano manda rodar `npm run dossie` e conferir que a mudança é só o rótulo do invariante.
