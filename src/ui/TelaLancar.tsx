@@ -124,9 +124,9 @@ export default function TelaLancar() {
   // Sem valor, a frase pede o valor: o rodapé fixo mostra a dica desde a abertura da tela (mockup aprovado do item 43).
   const oQueFalta = categorias.length === 0
     ? 'Nenhuma categoria nesta box — crie em Ajustes, Categorias.'
-    : cents === 0 ? 'Digite um valor maior que zero.'
-      : categoriaId == null ? 'Escolha uma categoria.'
-        : data === '' ? 'Escolha uma data.'
+    : cents === 0 ? 'Digite um valor para lançar.'
+      : categoriaId == null ? 'Escolha uma categoria para lançar.'
+        : data === '' ? 'Escolha uma data para lançar.'
           : '';
 
   // Categoria que o Simples vai usar, sem criar nada: o atalho dos Frequentes (se ainda vale), a da

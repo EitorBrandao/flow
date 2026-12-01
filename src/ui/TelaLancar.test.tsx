@@ -47,7 +47,7 @@ it('o botão Lançar e a dica do que falta ficam no rodapé fixo, com a dica ant
   const rodape = container.querySelector('.lancar-rodape') as HTMLElement;
   expect(rodape).not.toBeNull();
   expect(rodape).toHaveAttribute('data-rodape-fixo');
-  const dica = within(rodape).getByText('Escolha uma categoria.');
+  const dica = within(rodape).getByText('Escolha uma categoria para lançar.');
   const botao = within(rodape).getByRole('button', { name: 'Lançar' });
   expect(dica.compareDocumentPosition(botao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
@@ -309,11 +309,11 @@ it('com categoria mas sem valor, a dica pede o valor desde a abertura; com valor
   render(<TelaLancar />);
 
   expect(screen.getByRole('button', { name: 'Lançar' })).toBeDisabled();
-  expect(screen.getByText('Digite um valor maior que zero.')).toBeInTheDocument();
+  expect(screen.getByText('Digite um valor para lançar.')).toBeInTheDocument();
   // com valor, a dica seguinte aparece sozinha
   await userEvent.type(screen.getByLabelText('Valor'), '10,00');
-  expect(screen.queryByText('Digite um valor maior que zero.')).not.toBeInTheDocument();
-  expect(screen.getByText('Escolha uma categoria.')).toBeInTheDocument();
+  expect(screen.queryByText('Digite um valor para lançar.')).not.toBeInTheDocument();
+  expect(screen.getByText('Escolha uma categoria para lançar.')).toBeInTheDocument();
 });
 
 it('consome o rascunho: preenche valor, categoria e tipo, e limpa o rascunho', async () => {
