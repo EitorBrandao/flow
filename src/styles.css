@@ -735,6 +735,7 @@ table.tabela th:first-child, table.tabela td:first-child {
   padding-top: 20px; padding-bottom: 8px;
   background: linear-gradient(to bottom, transparent, var(--bg) 20px);
 }
+.lancar-rodape .sub { margin: 0; }
 .nota-item-diferenca > div:first-child > span:first-child,
 .nota-item-diferenca > div:last-child > span:first-child { color: var(--muted); font-weight: 400; }
 
