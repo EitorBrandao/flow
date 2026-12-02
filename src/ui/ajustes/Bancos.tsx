@@ -4,7 +4,7 @@ import * as repo from '../../db/repo';
 import { bancoPadrao, bancosDaBox, saldoCalculadoBanco } from '../../domain/bancos';
 import { proximaOrdem } from '../../domain/categorias';
 import { formatarDataBR } from '../../domain/dates';
-import { classeSaldo, formatarSaldo } from '../../domain/money';
+import { classeSaldo, formatarBRL, formatarSaldo } from '../../domain/money';
 import type { ISODate } from '../../domain/types';
 import { boxIdConcreta, useApp } from '../../state/store';
 import CampoData from '../CampoData';
@@ -29,6 +29,7 @@ export default function Bancos() {
   const [magnitude, setMagnitude] = useState(0);
   const [negativo, setNegativo] = useState(false);
   const [dataEdicao, setDataEdicao] = useState<ISODate>(hoje);
+  const [reservaEdicao, setReservaEdicao] = useState(0);
   const [excluindoId, setExcluindoId] = useState<string | null>(null);
   const uid = useId();
 
@@ -82,6 +83,7 @@ export default function Bancos() {
     setMagnitude(Math.abs(b.saldoDeclaradoCent ?? 0));
     setNegativo((b.saldoDeclaradoCent ?? 0) < 0);
     setDataEdicao(b.dataSaldoDeclarado ?? hoje);
+    setReservaEdicao(b.reservaCent ?? 0);
     setAvisoEdicao('');
   }
 
@@ -100,7 +102,10 @@ export default function Bancos() {
     }
     const saldoDeclaradoCent = temSaldo ? (negativo ? -magnitude : magnitude) : null;
     const dataSaldoDeclarado = temSaldo ? (dataEdicao || null) : null;
-    await repo.atualizarBanco(editandoId, { nome, saldoDeclaradoCent, dataSaldoDeclarado });
+    await repo.atualizarBanco(editandoId, {
+      nome, saldoDeclaradoCent, dataSaldoDeclarado,
+      reservaCent: reservaEdicao > 0 ? reservaEdicao : null,
+    });
     setEditandoId(null);
     setAvisoEdicao('');
     await recarregar();
@@ -203,6 +208,15 @@ export default function Bancos() {
                       </div>
                     </div>
                   )}
+                  <div className="form-linha">
+                    <div className="campo">
+                      <label htmlFor={`${b.id}-reserva`}>Reserva (opcional)</label>
+                      <CampoValor id={`${b.id}-reserva`} valorCentavos={reservaEdicao} onChange={setReservaEdicao} />
+                      <p className="sub" style={{ margin: '4px 0 0' }}>
+                        Valor que fica sempre neste banco. O Flow não conta esse valor como disponível.
+                      </p>
+                    </div>
+                  </div>
                   <div className="form-botoes">
                     <button className="botao botao-discreto" onClick={cancelarEdicao}>Cancelar</button>
                     <button className="botao botao-primario" onClick={salvarEdicao}>Salvar</button>
@@ -224,6 +238,9 @@ export default function Bancos() {
                         ) : 'saldo ainda não informado'}
                         {' · '}{textoContagemCartoes(cartoesDoBanco(b.id))}
                       </div>
+                      {(b.reservaCent ?? 0) > 0 && (
+                        <div className="sub">Reserva: {formatarBRL(b.reservaCent!)}</div>
+                      )}
                     </div>
                     <button className="botao" aria-label="Editar" onClick={() => editar(b.id)}><Pencil size={16} /></button>
                   </div>
