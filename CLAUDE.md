@@ -27,8 +27,15 @@ Código, UI e documentação usam **português**.
 ```
 npm run dev          # servidor de desenvolvimento (Vite)
 npm run build        # tsc -b && vite build
-npm test             # vitest run (uma passada)
+npm test             # vitest run (suíte completa, uma passada; roda antes do merge)
 npm run test:watch   # vitest em modo watch
+npm run test:dominio # grupo: src/domain e src/state
+npm run test:dados   # grupo: src/db e src/backup
+npm run test:importar # grupo: src/importar
+npm run test:ui      # grupo: src/ui e src/App.tsx (inclui src/ui/ajustes)
+npm run test:dossie  # grupo: src/dossie
+npm run test:scripts # grupo: scripts/ (guards e verificadores)
+npm run test:afetados # testes que os arquivos alterados alcançam por import
 npx vitest run src/domain/fatura.test.ts        # um arquivo de teste
 npx vitest run -t "nome do teste"               # um teste pelo nome
 npm run dossie       # regenera o dossiê de comportamento em docs/dossie/
@@ -39,6 +46,21 @@ npm run release -- <patch|minor|major>
                      # Bumpa a versão em package.json e cria commit + tag.
                      # Use só na integração, no branch main.
 ```
+
+Entre tarefas, rode o grupo afetado. A suíte completa (`npm test`) roda antes do merge.
+
+| O que mudou | O que rodar |
+|---|---|
+| `src/domain/`, `src/state/` | `npm run test:dominio` + `npm run test:afetados` (o domínio alimenta a UI) |
+| `src/db/`, `src/backup/` | `npm run test:dados` + `npm run test:afetados` |
+| `src/importar/` | `npm run test:importar` |
+| `src/ui/`, `src/App.tsx`, `src/styles.css` | `npm run test:ui` |
+| `docs/wiki/` | `npm run test:ui` |
+| `CHANGELOG.md`, `package.json` | `npm run test:ui` (o teste de versão lê os dois) |
+| `docs/dossie/`, `src/dossie/` | `npm run test:dossie` |
+| `scripts/`, `.claude/hooks/` | `npm run test:scripts` |
+
+Na dúvida, rode `npm run test:afetados`. Ele não vê o que um teste lê do disco nem o que roda como processo. Por isso a tabela existe.
 
 Os testes usam jsdom e fake-indexeddb (`src/test-setup.ts`). Ficam ao lado do código, com o sufixo `*.test.ts(x)`.
 
@@ -170,7 +192,7 @@ Opus e Fable gerenciam. Sonnet e Haiku executam.
 - A escolha do modelo é fixa. Tarefa complexa: Sonnet implementa. Todo o resto: Haiku implementa. O gerente revisa tudo, inclusive a revisão final do branch — na própria sessão ou num subagente Opus. Sonnet revisa também as tarefas de complexidade intermediária, antes do gerente.
 - O plano marca a complexidade de cada tarefa (simples, intermediária ou complexa). Quem executa não reavalia a complexidade na hora.
 - Uma tarefa é complexa quando muda `src/db/`, `src/backup/`, uma função de `src/domain/`, ou um componente usado por três telas ou mais. É intermediária quando muda mais de um arquivo de `src/ui/` ou um guard de `scripts/`. O resto é simples.
-- O subagente roda a suíte completa (`npm test`) antes de dizer que terminou. Rodar só o arquivo que ele mexeu não basta.
+- Entre tarefas, o subagente roda o grupo afetado (pela tabela de Comandos). No relatório, cita o comando exato e a contagem de arquivos e testes. A suíte completa (`npm test`) roda antes do merge: na última tarefa do plano ou pelo gerente. O relatório nunca chama um grupo de "suíte". Rodar só o arquivo que ele mexeu não basta.
 - O subagente escreve testes de caso-limite, não só do caminho feliz.
 - O subagente segue o mockup aprovado à risca. Um desvio precisa de nova aprovação do usuário.
 

@@ -48,7 +48,7 @@ release bloqueia se faltar.
 npm test
 ```
 
-Suíte inteira, não só os arquivos que você tocou. Rodar um subconjunto e reportar "verde" já
+Suíte inteira, não só os arquivos que você tocou. Aqui vale a suíte completa, nunca um grupo. Rodar um subconjunto e reportar "verde" já
 aconteceu e escondeu cinco falhas. Se um teste cair, rode-o isolado antes de concluir que
 quebrou: a máquina local fica na fronteira sob paralelismo.
 
