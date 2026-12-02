@@ -465,23 +465,33 @@ export default function TelaHoje() {
     [dados, boxSel, hoje],
   );
   // O disponível: a mesma série, sem a reserva. A conferência segue com `serie` e `deHoje`, reais.
-  const serieDisp = useMemo(
-    () => dados ? descontarReserva(serie, reservaDaVisao(dados.bancos, ids)) : [],
+  const reserva = useMemo(
+    () => dados ? reservaDaVisao(dados.bancos, ids) : 0,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [serie, dados, boxSel],
+    [dados, boxSel],
+  );
+  const serieDisp = useMemo(
+    () => descontarReserva(serie, reserva),
+    [serie, reserva],
   );
   if (!dados) return null;
 
   const deHoje = serie.filter((s) => s.data <= hoje).at(-1);
   const janela = serieDisp.filter((s) => s.data >= addDias(hoje, -7) && s.data <= addDias(hoje, 28));
-  const reserva = reservaDaVisao(dados.bancos, ids);
   // Disponível de hoje: mesma regra de `deHoje`, sobre a série descontada.
   const deHojeDisp = serieDisp.filter((s) => s.data <= hoje).at(-1);
   const emReposicao = bancosAbaixoDaReserva(ids, dados);
   // Na visão casa, o disponível de cada box: o saldo dela menos a reserva dos bancos dela.
-  const saldosBoxesDisp = saldosBoxes.map((s) => ({
-    ...s, saldoEfetivo: s.saldoEfetivo - reservaDaVisao(dados.bancos, [s.boxId]),
-  }));
+  // `saldosPorBox` omite a box sem saldo próprio e sem lançamento. Se ela tem banco reservado,
+  // a reserva já saiu do card: ela ganha uma linha (−reserva) para a soma das linhas bater.
+  const saldosBoxesDisp = boxSel !== 'casa' ? [] : dados.boxes
+    .filter((b) => ids.includes(b.id))
+    .flatMap((b) => {
+      const reservaBox = reservaDaVisao(dados.bancos, [b.id]);
+      const s = saldosBoxes.find((x) => x.boxId === b.id);
+      if (s) return [{ ...s, saldoEfetivo: s.saldoEfetivo - reservaBox }];
+      return reservaBox > 0 ? [{ boxId: b.id, nome: b.nome, saldoEfetivo: -reservaBox }] : [];
+    });
   const fila = pendentes(dados.lancamentos.filter((l) => ids.includes(l.boxId)), hoje);
   const nomeCat = (id: string) => dados.categorias.find((c) => c.id === id)?.nome ?? '?';
   const tipoCat = (id: string) => dados.categorias.find((c) => c.id === id)?.tipo ?? 'gasto';
@@ -654,7 +664,7 @@ export default function TelaHoje() {
                 );
               })()}
               {reserva > 0 && (
-                <p className="sub" style={{ margin: 0 }}>
+                <p className="sub" style={{ margin: '0 0 4px' }}>
                   Reservado: <strong>{formatarBRL(reserva)}</strong>
                 </p>
               )}
