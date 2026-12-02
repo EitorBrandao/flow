@@ -96,6 +96,8 @@ O backlog (`TODO.md`) e o histórico dele (`TODO-CONCLUIDOS.md`) são locais, fo
 ## Interface e consistência
 
 - **Consistência entre telas é requisito.** O mesmo conceito deve aparecer igual em toda tela. Divergências nasceram quando uma tela mudou e a outra não. *Faça:* antes de mudar como a UI mostra um conceito, rode grep pelo texto, pela classe e pela função de domínio.
+- **Uma conta nova de um valor que já aparece numa tela usa a mesma função da tela.** O aviso de reserva calculava o saldo do banco com um corte por data que Ajustes → Bancos não tinha. As duas telas podiam mostrar números diferentes para o mesmo banco. *Faça:* reuse a função de domínio que a tela já usa, sem filtro extra. Se o filtro for necessário, ele entra na função, para todas as telas.
+- **Linhas que detalham um total precisam somar o total em todo caso.** Na visão casa, uma box sem saldo e sem lançamento não tinha linha, mas a reserva do banco dela saía do card. *Faça:* teste a soma das linhas com uma entidade "vazia" que ainda afeta o total.
 - **Texto não dança.** Mesma coluna ou lista, mesmo tamanho, peso e alinhamento, inclusive para zero. Teste a rolagem lateral de tabela no mockup.
 - **Formulário vem antes da lista**, em telas que têm os dois.
 - **Menu de navegação não divide a tela com função.** Itens que levam a lugares ficam em tela própria. Toggle e campo vão numa subtela.
