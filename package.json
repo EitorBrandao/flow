@@ -1,7 +1,7 @@
 {
   "name": "flow",
   "private": true,
-  "version": "0.75.0",
+  "version": "0.76.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,6 +9,13 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:dominio": "vitest run src/domain src/state",
+    "test:dados": "vitest run src/db src/backup",
+    "test:importar": "vitest run src/importar",
+    "test:ui": "vitest run src/ui src/App",
+    "test:dossie": "vitest run src/dossie",
+    "test:scripts": "vitest run scripts/",
+    "test:afetados": "vitest run --changed main --passWithNoTests",
     "dossie": "node scripts/dossie.mjs",
     "release": "node scripts/release.mjs",
     "predeploy": "node scripts/predeploy.mjs && npm run build",

@@ -7,6 +7,5 @@
   "alvo | button.botao-ver-mais \"Ver gráfico completo na aba Fl\"",
   "alvo | input \"Marcar como previsto\"",
   "alvo | input \"Viagem: viagem de teste\"",
-  "alvo | input \"incluir previstos\"",
-  "primario-fora | button.botao.botao-primario \"Lançar\""
+  "alvo | input \"incluir previstos\""
 ]

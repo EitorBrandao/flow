@@ -48,9 +48,10 @@ release bloqueia se faltar.
 npm test
 ```
 
-Suíte inteira, não só os arquivos que você tocou. Rodar um subconjunto e reportar "verde" já
-aconteceu e escondeu cinco falhas. Se um teste cair, rode-o isolado antes de concluir que
-quebrou: a máquina local fica na fronteira sob paralelismo.
+Suíte inteira — nunca um grupo (`test:ui`, `test:afetados`…), nem só os arquivos que você
+tocou. Rodar um subconjunto e reportar "verde" já aconteceu e escondeu cinco falhas. Se um
+teste cair, rode-o isolado antes de concluir que quebrou: a máquina local fica na fronteira
+sob paralelismo.
 
 ## Passo 3.4 — Varredura com Playwright, se a mudança for visível
 

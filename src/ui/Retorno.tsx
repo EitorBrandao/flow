@@ -10,19 +10,28 @@ const DURACAO_COM_DESFAZER_MS = 6000;
 const FOLGA_SHEET = 8;
 const MARGEM_TOPO = 60;
 
-/** `bottom` (px) que põe a pista logo acima do sheet mais à frente; null sem sheet aberto. */
+/**
+ * `bottom` (px) que põe a pista logo acima do mais alto entre o sheet mais à frente e um
+ * rodapé fixo com a ação principal (`data-rodape-fixo`); null sem nenhum dos dois.
+ */
 function bottomAcimaDoSheet(): number | null {
   const sheets = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
-  const topo = sheets[sheets.length - 1];
-  if (!topo) return null;
-  const bottom = window.innerHeight - topo.getBoundingClientRect().top + FOLGA_SHEET;
+  const sheet = sheets[sheets.length - 1];
+  let topo: number | null = sheet ? sheet.getBoundingClientRect().top : null;
+  document.querySelectorAll('[data-rodape-fixo]').forEach((el) => {
+    const t = el.getBoundingClientRect().top;
+    // Sem layout (top 0) o rodapé não está à vista: não serve de referência.
+    if (t > 0 && (topo === null || t < topo)) topo = t;
+  });
+  if (topo === null) return null;
+  const bottom = window.innerHeight - topo + FOLGA_SHEET;
   // Sheet quase da altura da tela: o aviso não pode sair pelo topo da janela.
   return Math.min(Math.round(bottom), window.innerHeight - MARGEM_TOPO);
 }
 
 // Aviso de retorno: diz o que acabou de acontecer e, quando a ação tem volta, oferece
 // "Desfazer". Mora na mesma faixa do aviso de atualização, acima da barra de navegação, e
-// fica acima dos sheets; com um sheet aberto, sobe para logo acima da borda dele. Regras em docs/estilo/interacao.md.
+// fica acima dos sheets; com um sheet aberto ou um rodapé fixo (`data-rodape-fixo`), sobe para logo acima da borda de cima do mais alto. Regras em docs/estilo/interacao.md.
 export default function Retorno() {
   const retorno = useApp((s) => s.retorno);
   const limparRetorno = useApp((s) => s.limparRetorno);
