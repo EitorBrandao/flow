@@ -9,6 +9,7 @@
 : ciclo de fechamento | Janela de datas de compra que cai numa mesma fatura, contada a partir do dia de fechamento do cartão.
 : conferência | Comparação manual entre o saldo/fatura do app do banco e o que está lançado no Flow.
 : banco | Conta bancária dentro de uma box. Você informa o saldo de vez em quando; o Flow soma os lançamentos do banco depois dessa data. Um dos bancos da box é o padrão, marcado em todo lançamento novo.
+: reserva | Valor fixo que você deixa sempre num banco, informado em Ajustes → Bancos. O Flow não o conta como disponível: o saldo mostrado é o saldo real menos a reserva. A conferência continua com o saldo real.
 : parcelamento de fatura | Sobra de uma fatura paga em parte, dividida em parcelas pelo banco ou jogada inteira no mês seguinte. Vira uma compra do cartão e entra nas faturas seguintes.
 : horizonte de projeção | Até onde o app calcula o saldo projetado à frente.
 : atalho de lançamento | Combinação de categoria e destino (box ou cartão) que você mais repetiu nos últimos dois meses, com o valor da última vez. Aparece ao tocar no (+), para encurtar o caminho — abre o formulário preenchido, sem gravar nada.

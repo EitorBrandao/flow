@@ -1541,3 +1541,189 @@ describe('card de pendentes na Visão', () => {
     expect(card.textContent).toContain('poupanca');
   });
 });
+
+describe('reserva por banco', () => {
+  const plano = (s: string) => s.replace(/\s/g, ' ');
+  const textoDoP = (esperado: string) => (_: string, el: Element | null) =>
+    el?.tagName === 'P' && plano(el.textContent ?? '') === plano(esperado);
+  const saldoGrande = (c: HTMLElement) => plano(c.querySelector('.saldo-grande')?.textContent ?? '');
+
+  /** Box com 1.000,00 (100000) desde 01/01/2026, hoje 02/07/2026, e um banco "Banco Azul". */
+  async function montar(reservaCent: number | null, declaradoCent: number | null = null) {
+    const agora = agoraISO();
+    const box = { id: novoId(), nome: 'carteira', saldoInicial: 100000, dataSaldoInicial: '2026-01-01', criadoEm: agora, alteradoEm: agora };
+    await repo.salvarBox(box);
+    // Sem categoria a tela mostra o primeiro uso, e não o card.
+    await repo.salvarCategoria({ boxId: box.id, nome: 'mercado', tipo: 'gasto', ordem: 0 });
+    const banco = await repo.salvarBanco({ boxId: box.id, nome: 'Banco Azul', ordem: 0 });
+    if (reservaCent != null) await repo.atualizarBanco(banco.id, { reservaCent });
+    if (declaradoCent != null) await repo.atualizarBanco(banco.id, { saldoDeclaradoCent: declaradoCent, dataSaldoDeclarado: '2026-06-01' });
+    await useApp.getState().iniciar();
+    useApp.setState({ boxSel: box.id, hoje: '2026-07-02', retorno: null });
+    return { box, banco };
+  }
+
+  it('o card Saldo hoje mostra o disponível e a linha "Reservado" (1.000,00 − 300,00 = 700,00)', async () => {
+    await montar(30000);
+    const { container } = render(<TelaHoje />);
+    expect(saldoGrande(container)).toBe(plano(formatarBRL(70000)));
+    expect(screen.getByText(textoDoP(`Reservado: ${formatarBRL(30000)}`))).toBeInTheDocument();
+  });
+
+  it('sem reserva o card não muda e a linha "Reservado" não aparece', async () => {
+    await montar(null);
+    const { container } = render(<TelaHoje />);
+    expect(saldoGrande(container)).toBe(plano(formatarBRL(100000)));
+    expect(screen.queryByText(/Reservado:/)).not.toBeInTheDocument();
+  });
+
+  it('reserva maior que o saldo deixa o disponível negativo, com o sinal (1.000,00 − 1500,00 = −500,00)', async () => {
+    await montar(150000);
+    const { container } = render(<TelaHoje />);
+    expect(saldoGrande(container)).toBe(plano(formatarSaldo(-50000)));
+    expect(container.querySelector('.saldo-grande')).toHaveClass('negativo');
+  });
+
+  it('o projetado e o delta dos 28 dias usam a série descontada', async () => {
+    const { box } = await montar(30000);
+    const cat = await repo.salvarCategoria({ boxId: box.id, nome: 'salario', tipo: 'ganho', ordem: 0 });
+    // Ganho previsto de 200,00 em 02/07 (hoje). `saldoProjetado` é cumulativo: um previsto
+    // depois de hoje não aparece em "projetado" de hoje. Com a data em hoje:
+    // projetado de hoje = 1.200,00 − 300,00 = 900,00; efetivo de hoje = 700,00; delta = 200,00.
+    await repo.salvarLancamento({ boxId: box.id, categoriaId: cat.id, data: '2026-07-02', valor: 20000, status: 'previsto' });
+    await useApp.getState().recarregar();
+    useApp.setState({ boxSel: box.id, hoje: '2026-07-02' });
+    const { container } = render(<TelaHoje />);
+    expect(saldoGrande(container)).toBe(plano(formatarBRL(70000)));
+    expect(screen.getByText(textoDoP(`projetado: ${formatarBRL(90000)}`))).toBeInTheDocument();
+    expect(container.querySelector('.delta')?.textContent).toMatch(/200,00 nos próximos 28 dias/);
+  });
+
+  it('na visão casa, cada box mostra o disponível dela e a soma bate com o card', async () => {
+    const agora = agoraISO();
+    const ana = { id: novoId(), nome: 'ana', saldoInicial: 100000, dataSaldoInicial: '2026-01-01', criadoEm: agora, alteradoEm: agora };
+    const bruno = { id: novoId(), nome: 'bruno', saldoInicial: 50000, dataSaldoInicial: '2026-01-01', criadoEm: agora, alteradoEm: agora };
+    await repo.salvarBox(ana);
+    await repo.salvarBox(bruno);
+    // Sem categoria a tela mostra o primeiro uso, e não o card.
+    await repo.salvarCategoria({ boxId: ana.id, nome: 'mercado', tipo: 'gasto', ordem: 0 });
+    const bA = await repo.salvarBanco({ boxId: ana.id, nome: 'Banco Azul', ordem: 0 });
+    const bB = await repo.salvarBanco({ boxId: bruno.id, nome: 'Verde', ordem: 0 });
+    await repo.atualizarBanco(bA.id, { reservaCent: 20000 });
+    await repo.atualizarBanco(bB.id, { reservaCent: 10000 });
+    await useApp.getState().iniciar();
+    useApp.setState({ boxSel: 'casa', hoje: '2026-07-02', retorno: null });
+    const { container } = render(<TelaHoje />);
+    // total: 1500,00 − 300,00 = 1200,00; ana 1.000,00 − 200,00 = 800,00; bruno 500,00 − 100,00 = 400,00
+    expect(saldoGrande(container)).toBe(plano(formatarBRL(120000)));
+    const linhas = [...container.querySelectorAll('.linha-topo')].map((l) => plano(l.textContent ?? ''));
+    expect(linhas).toContain(plano(`ana${formatarBRL(80000)}`));
+    expect(linhas).toContain(plano(`bruno${formatarBRL(40000)}`));
+    expect(screen.getByText(textoDoP(`Reservado: ${formatarBRL(30000)}`))).toBeInTheDocument();
+  });
+
+  it('a conferência continua com o total real (R$ 1.000,00), não com o disponível', async () => {
+    await montar(30000);
+    render(<TelaHoje />);
+    await userEvent.click(screen.getByRole('tab', { name: 'Conferir' }));
+    const linha = screen.getByText('Total calculado no Flow').closest('.total') as HTMLElement;
+    expect(plano(linha.textContent ?? '')).toBe(plano(`Total calculado no Flow${formatarBRL(100000)}`));
+  });
+
+  it('banco abaixo da reserva mostra o aviso "Reserva · repor" acima do Saldo hoje', async () => {
+    await montar(30000, 20000);
+    const { container } = render(<TelaHoje />);
+    // reserva 300,00 − saldo 200,00 = 100,00 abaixo da reserva
+    const rotulos = [...container.querySelectorAll('.rotulo')].map((r) => r.textContent);
+    expect(rotulos[0]).toBe('Reserva · repor');
+    expect(rotulos[1]).toMatch(/^Saldo hoje/);
+    expect(container.querySelector('.card.pendentes-resumo')).toBeInTheDocument();
+    expect(screen.getByText((_, el) => el?.tagName === 'SPAN'
+      && plano(el.textContent ?? '') === plano(`Banco Azul está ${formatarBRL(10000)} abaixo da reserva — transfira para repor.`)))
+      .toBeInTheDocument();
+  });
+
+  it('com pendente e banco abaixo da reserva, a ordem é Pendentes → Reserva · repor → Saldo hoje', async () => {
+    const { box } = await montar(30000, 20000);
+    const cat = await repo.salvarCategoria({ boxId: box.id, nome: 'moradia', tipo: 'gasto', ordem: 1 });
+    await repo.salvarLancamento({ boxId: box.id, categoriaId: cat.id, data: '2026-07-01', valor: 5000, status: 'previsto' });
+    await useApp.getState().recarregar();
+    useApp.setState({ boxSel: box.id, hoje: '2026-07-02' });
+    const { container } = render(<TelaHoje />);
+    const rotulos = [...container.querySelectorAll('.rotulo')].map((r) => r.textContent ?? '');
+    expect(rotulos[0]).toBe('Pendentes · 1');
+    expect(rotulos[1]).toBe('Reserva · repor');
+    expect(rotulos[2]).toMatch(/^Saldo hoje/);
+  });
+
+  it('na casa, a box só com banco reservado (sem saldo nem lançamento) ganha linha e a soma bate com o card', async () => {
+    const agora = agoraISO();
+    const ana = { id: novoId(), nome: 'ana', saldoInicial: 100000, dataSaldoInicial: '2026-01-01', criadoEm: agora, alteradoEm: agora };
+    const bruno = { id: novoId(), nome: 'bruno', saldoInicial: null, dataSaldoInicial: null, criadoEm: agora, alteradoEm: agora };
+    await repo.salvarBox(ana);
+    await repo.salvarBox(bruno);
+    await repo.salvarCategoria({ boxId: ana.id, nome: 'mercado', tipo: 'gasto', ordem: 0 });
+    const bA = await repo.salvarBanco({ boxId: ana.id, nome: 'Banco Azul', ordem: 0 });
+    const bB = await repo.salvarBanco({ boxId: bruno.id, nome: 'Verde', ordem: 0 });
+    await repo.atualizarBanco(bA.id, { reservaCent: 20000 });
+    await repo.atualizarBanco(bB.id, { reservaCent: 10000 });
+    await useApp.getState().iniciar();
+    useApp.setState({ boxSel: 'casa', hoje: '2026-07-02', retorno: null });
+    const { container } = render(<TelaHoje />);
+    // card: 1.000,00 − 200,00 − 100,00 = 700,00; ana 800,00; bruno 0 − 100,00 = −100,00 (800 − 100 = 700)
+    expect(saldoGrande(container)).toBe(plano(formatarSaldo(70000)));
+    const linhas = [...container.querySelectorAll('.linha-topo')].map((l) => plano(l.textContent ?? ''));
+    expect(linhas).toContain(plano(`ana${formatarSaldo(80000)}`));
+    expect(linhas).toContain(plano(`bruno${formatarSaldo(-10000)}`));
+  });
+
+  it('"Ver a conferência →" abre a aba Conferir', async () => {
+    await montar(30000, 20000);
+    render(<TelaHoje />);
+    await userEvent.click(screen.getByRole('button', { name: 'Ver a conferência →' }));
+    expect(screen.getByRole('tab', { name: 'Conferir' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('no modo Simples o aviso aparece, mas sem o link "Ver a conferência →"', async () => {
+    const { box } = await montar(30000, 20000);
+    await repo.salvarModo('hoje', 'simples');
+    await useApp.getState().iniciar();
+    useApp.setState({ boxSel: box.id, hoje: '2026-07-02', retorno: null });
+    render(<TelaHoje />);
+    expect(screen.getByText('Reserva · repor')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ver a conferência →' })).not.toBeInTheDocument();
+  });
+
+  it('o aviso não aparece com saldo igual à reserva, nem com banco sem saldo informado, nem sem reserva', async () => {
+    await montar(30000, 30000);
+    const { unmount } = render(<TelaHoje />);
+    expect(screen.queryByText('Reserva · repor')).not.toBeInTheDocument();
+    unmount();
+
+    await limparDb();
+    await montar(30000, null);
+    const segundo = render(<TelaHoje />);
+    expect(screen.queryByText('Reserva · repor')).not.toBeInTheDocument();
+    segundo.unmount();
+
+    await limparDb();
+    await montar(null, 100);
+    render(<TelaHoje />);
+    expect(screen.queryByText('Reserva · repor')).not.toBeInTheDocument();
+  });
+
+  it('o aviso some depois de uma transferência que repõe a reserva', async () => {
+    const { box, banco } = await montar(30000, 20000);
+    const outro = await repo.salvarBanco({ boxId: box.id, nome: 'Verde', ordem: 1 });
+    await repo.atualizarBanco(outro.id, { saldoDeclaradoCent: 80000, dataSaldoDeclarado: '2026-06-01' });
+    await useApp.getState().recarregar();
+    useApp.setState({ boxSel: box.id, hoje: '2026-07-02' });
+    render(<TelaHoje />);
+    expect(screen.getByText('Reserva · repor')).toBeInTheDocument();
+    // Verde (800,00) repõe 100,00 no Banco Azul: o Banco Azul chega a 300,00, igual à reserva
+    await repo.transferirEntreBancos(outro.id, banco.id, 10000, '2026-07-02');
+    await useApp.getState().recarregar();
+    useApp.setState({ hoje: '2026-07-02' });
+    await waitFor(() => expect(screen.queryByText('Reserva · repor')).not.toBeInTheDocument());
+  });
+});

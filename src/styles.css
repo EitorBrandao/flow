@@ -141,7 +141,7 @@ button { cursor: pointer; }
 }
 
 .pills { display: flex; gap: 8px; background: var(--surface); padding: 4px; border-radius: 999px; flex-wrap: wrap; }
-.pills button { flex: 1; background: none; padding: 9px 4px; border-radius: 999px; color: var(--muted); font-weight: 600; font-size: 13.5px; min-height: 0; white-space: nowrap; border: none; }
+.pills button { flex: 1; background: none; padding: 9px 4px; border-radius: 999px; color: var(--muted); font-weight: 600; font-size: 13.5px; min-height: 42px; white-space: nowrap; border: none; }
 .pills button.ativo { background: var(--ac); color: #fff; }
 
 .valor-ganho, .valor-gasto, .valor-neutro {

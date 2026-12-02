@@ -4,7 +4,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { db } from '../../db/database';
 import * as repo from '../../db/repo';
-import { formatarSaldo } from '../../domain/money';
+import { formatarBRL, formatarSaldo } from '../../domain/money';
 import { agoraISO, novoId } from '../../domain/types';
 import { useApp } from '../../state/store';
 import Bancos from './Bancos';
@@ -96,6 +96,74 @@ it('edita nome, saldo e data de um banco existente', async () => {
   const item = screen.getByText('Banco Novo').closest('.item') as HTMLElement;
   const sub = item?.querySelector('.sub') as HTMLElement;
   expect(sub?.textContent?.replace(/\s/g, ' ').startsWith('R$ 1.500,00 calculado a partir do saldo informado em 01/08')).toBe(true);
+});
+
+it('edita a reserva do banco e a lista mostra "Reserva: R$ X" depois do saldo', async () => {
+  const box = await comBox();
+  const banco = await repo.salvarBanco({ boxId: box.id, nome: 'Banco Um', ordem: 0 });
+  await repo.atualizarBanco(banco.id, { saldoDeclaradoCent: 50000, dataSaldoDeclarado: '2026-08-01' });
+  await recarregarDados();
+  render(<Bancos />);
+
+  await userEvent.click(screen.getByRole('button', { name: 'Editar' }));
+  expect(screen.getByText('Valor que fica sempre neste banco. O Flow não conta esse valor como disponível.')).toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText('Reserva (opcional)'), '30000');
+  await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+
+  await waitFor(() => expect(screen.getByText(/Reserva: /)).toBeInTheDocument());
+  expect((await db.bancos.get(banco.id))?.reservaCent).toBe(30000);
+  const linha = screen.getByText(/Reserva: /);
+  expect(linha.textContent?.replace(/\s/g, ' ')).toBe(`Reserva: ${formatarBRL(30000)}`.replace(/\s/g, ' '));
+  expect(linha).toHaveClass('sub');
+  // o saldo calculado continua sendo a primeira linha .sub do item
+  const item = screen.getByText('Banco Um').closest('.item') as HTMLElement;
+  expect((item.querySelector('.sub') as HTMLElement).textContent).not.toMatch(/Reserva/);
+});
+
+it('banco sem reserva não mostra a linha "Reserva"', async () => {
+  const box = await comBox();
+  await repo.salvarBanco({ boxId: box.id, nome: 'Banco Um', ordem: 0 });
+  await recarregarDados();
+  render(<Bancos />);
+  await screen.findByText('Banco Um');
+  expect(screen.queryByText(/Reserva: /)).not.toBeInTheDocument();
+});
+
+it('apagar a reserva no formulário volta o banco a sem reserva (null)', async () => {
+  const box = await comBox();
+  const banco = await repo.salvarBanco({ boxId: box.id, nome: 'Banco Um', ordem: 0 });
+  await repo.atualizarBanco(banco.id, { reservaCent: 30000 });
+  await recarregarDados();
+  render(<Bancos />);
+
+  await userEvent.click(screen.getByRole('button', { name: 'Editar' }));
+  const campo = screen.getByLabelText('Reserva (opcional)') as HTMLInputElement;
+  expect(campo.value).toMatch(/300,00/);
+  // `CampoValor` trata o Backspace por tecla (não por `input`): `clear` não chega até ele.
+  await userEvent.click(campo);
+  await userEvent.keyboard('{Backspace}');
+  expect(campo.value).toBe(formatarBRL(0));
+  await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+
+  await waitFor(() => expect(screen.queryByText(/Reserva: /)).not.toBeInTheDocument());
+  expect((await db.bancos.get(banco.id))?.reservaCent).toBeNull();
+});
+
+it('editar só o nome não zera a reserva existente', async () => {
+  const box = await comBox();
+  const banco = await repo.salvarBanco({ boxId: box.id, nome: 'Banco Um', ordem: 0 });
+  await repo.atualizarBanco(banco.id, { reservaCent: 30000 });
+  await recarregarDados();
+  render(<Bancos />);
+
+  await userEvent.click(screen.getByRole('button', { name: 'Editar' }));
+  const nome = screen.getByLabelText('Nome') as HTMLInputElement;
+  await userEvent.clear(nome);
+  await userEvent.type(nome, 'Banco Dois');
+  await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+
+  await waitFor(() => expect(screen.getByText('Banco Dois')).toBeInTheDocument());
+  expect((await db.bancos.get(banco.id))?.reservaCent).toBe(30000);
 });
 
 it('saldo informado negativo aparece em vermelho, com o sinal "−"', async () => {

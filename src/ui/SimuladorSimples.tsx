@@ -4,6 +4,7 @@ import { formatarDataBR } from '../domain/dates';
 import { cenarioDaVisao } from '../domain/cenarios';
 import { classeSaldo, formatarBRL, formatarSaldo } from '../domain/money';
 import { projetarBoxes } from '../domain/projection';
+import { descontarReserva, reservaDaVisao } from '../domain/reserva';
 import { menorSaldo, primeiroDiaNegativo, type Repeticao } from '../domain/simulacao';
 import { agoraISO, novoId, type ID, type ISODate } from '../domain/types';
 import { boxIdEfetivo, boxIdsSelecionadas, useApp } from '../state/store';
@@ -63,10 +64,11 @@ export default function SimuladorSimples() {
   // Projeção com o rascunho ligado: "sem" é o saldo projetado, "com" soma o rascunho.
   const resultado = useMemo(() => {
     if (!dados || !cenarioId || !dados.cenarios.some((c) => c.id === cenarioId && cenarioDaVisao(c, boxSel))) return null;
-    const serie = projetarBoxes(boxIdsSelecionadas(dados, boxSel), {
+    const ids = boxIdsSelecionadas(dados, boxSel);
+    const serie = descontarReserva(projetarBoxes(ids, {
       boxes: dados.boxes, categorias: dados.categorias, lancamentos: dados.lancamentos,
       cenariosLigados: new Set([cenarioId]), horizonte: dados.config.horizonteProjecao,
-    });
+    }), reservaDaVisao(dados.bancos, ids));
     return {
       sem: menorSaldo(serie, 'saldoProjetado', hoje),
       com: menorSaldo(serie, 'saldoComCenarios', hoje),

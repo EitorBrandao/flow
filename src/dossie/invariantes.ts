@@ -32,6 +32,7 @@ function valoresMonetariosDe(dados: Dados): { rotulo: string; valor: number | nu
   }
   for (const banco of dados.bancos) {
     saida.push({ rotulo: `banco ${banco.id}.saldoDeclaradoCent`, valor: banco.saldoDeclaradoCent });
+    saida.push({ rotulo: `banco ${banco.id}.reservaCent`, valor: banco.reservaCent });
   }
   for (const l of dados.lancamentos) saida.push({ rotulo: `lançamento ${l.id}.valor`, valor: l.valor });
   for (const rc of dados.recorrencias) saida.push({ rotulo: `recorrência ${rc.id}.valor`, valor: rc.valor });

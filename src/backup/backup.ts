@@ -75,6 +75,16 @@ export function validarBackup(json: unknown): Backup {
   if (d.bancos !== undefined && TABELAS_BANCO.some((t) => !Array.isArray(d[t]))) {
     throw new Error('Backup corrompido: estrutura de dados inesperada.');
   }
+  // reserva do banco: opcional (ausente ou null = sem reserva), mas se vier tem que ser um
+  // inteiro >= 0. Banco nulo ou que não é objeto passa: quem trata é o resto do import.
+  if (Array.isArray(d.bancos)) {
+    for (const x of d.bancos as Array<Record<string, unknown> | null>) {
+      if (x && typeof x === 'object' && 'reservaCent' in x && x.reservaCent != null
+        && (typeof x.reservaCent !== 'number' || !Number.isInteger(x.reservaCent) || x.reservaCent < 0)) {
+        throw new Error('Backup corrompido: reserva de banco inválida.');
+      }
+    }
+  }
   // ajustesFechamento nasceu no schema 5: a partir daqui é obrigatória e bem formada.
   if (b.schema >= 5 && TABELAS_AJUSTE_FECHAMENTO.some((t) => !Array.isArray(d[t]))) {
     throw new Error('Backup corrompido: estrutura de dados inesperada.');

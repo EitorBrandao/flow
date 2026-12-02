@@ -3,6 +3,7 @@ import { limparDb } from '../test-setup';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as repo from '../db/repo';
+import { formatarBRL } from '../domain/money';
 import type { ModoUso, TelaModo } from '../domain/types';
 import { agoraISO, novoId } from '../domain/types';
 import { useApp } from '../state/store';
@@ -82,6 +83,25 @@ it('Hoje mostra o mesmo saldo grande nos dois modos (R$ 3.800,00)', async () => 
   }
   expect(saldos[0]).toMatch(/^R\$\s*3\.800,00$/);
   expect(saldos[1]).toBe(saldos[0]);
+});
+
+it('Hoje mostra o mesmo disponível e o mesmo "Reservado" nos dois modos (3800,00 − 300,00 = 3500,00)', async () => {
+  const { box } = await montar();
+  const banco = await repo.salvarBanco({ boxId: box.id, nome: 'Azul', ordem: 0 });
+  await repo.atualizarBanco(banco.id, { reservaCent: 30000 });
+  const lidos: Array<{ saldo: string | null; reservado: string | null }> = [];
+  for (const modo of MODOS) {
+    await usarModo(modo, box.id);
+    const { container, unmount } = render(<TelaHoje />);
+    const reservado = [...container.querySelectorAll('p.sub')]
+      .map((p) => p.textContent?.replace(/\s/g, ' ') ?? '')
+      .find((t) => t.startsWith('Reservado:')) ?? null;
+    lidos.push({ saldo: textoSaldoGrande(container)?.replace(/\s/g, ' ') ?? null, reservado });
+    unmount();
+  }
+  expect(lidos[0].saldo).toBe(formatarBRL(350000).replace(/\s/g, ' '));
+  expect(lidos[0].reservado).toBe(`Reservado: ${formatarBRL(30000)}`.replace(/\s/g, ' '));
+  expect(lidos[1]).toEqual(lidos[0]);
 });
 
 it('Análises mostra os mesmos ganhos, gastos e sobra do mês nos dois modos', async () => {

@@ -6,6 +6,7 @@ import { StrictMode } from 'react';
 import { db } from '../db/database';
 import * as repo from '../db/repo';
 import { agoraISO, novoId } from '../domain/types';
+import { formatarBRL, formatarSaldo } from '../domain/money';
 import { useApp } from '../state/store';
 import SimuladorSimples from './SimuladorSimples';
 
@@ -364,4 +365,36 @@ it('na casa o rascunho nasce com escopo "casa"', async () => {
   await simular();
   const [rascunho] = await rascunhos();
   expect(rascunho.escopo).toBe('casa');
+});
+
+// O matcher do Testing Library não normaliza NBSP (U+00A0) da string; o texto do DOM sim.
+const semNbsp = (s: string) => s.replace(/\s/g, ' ');
+
+it('a reserva entra na conta: menor saldo e aviso valem sobre o disponível (1.000,00 − 300,00 = 700,00)', async () => {
+  const { box } = await preparar();
+  const banco = await repo.salvarBanco({ boxId: box.id, nome: 'Azul', ordem: 0 });
+  await repo.atualizarBanco(banco.id, { reservaCent: 30000 });
+  await useApp.getState().recarregar();
+  useApp.setState({ boxSel: box.id, hoje: '2026-09-15' });
+  render(<SimuladorSimples />);
+  // compra de 500,00: sem a compra 700,00; com a compra 700,00 − 500,00 = 200,00, ainda positivo.
+  await preencher('500,00', '2026-10-15');
+  await simular();
+  expect(await screen.findByText(semNbsp(formatarBRL(70000)))).toBeInTheDocument();
+  expect(screen.getByText(semNbsp(formatarBRL(20000)))).toBeInTheDocument();
+  expect(screen.queryByText(/O saldo ficaria negativo/)).not.toBeInTheDocument();
+});
+
+it('a compra que só estoura por causa da reserva avisa saldo negativo (700,00 − 800,00 = −100,00)', async () => {
+  const { box } = await preparar();
+  const banco = await repo.salvarBanco({ boxId: box.id, nome: 'Azul', ordem: 0 });
+  await repo.atualizarBanco(banco.id, { reservaCent: 30000 });
+  await useApp.getState().recarregar();
+  useApp.setState({ boxSel: box.id, hoje: '2026-09-15' });
+  render(<SimuladorSimples />);
+  // sem reserva: 1.000,00 − 800,00 = 200,00, sem aviso. Com a reserva: entra na reserva.
+  await preencher('800,00', '2026-10-15');
+  await simular();
+  expect(await screen.findByText(semNbsp(formatarSaldo(-10000)))).toBeInTheDocument();
+  expect(screen.getByText('O saldo ficaria negativo em 15/10.')).toBeInTheDocument();
 });

@@ -819,3 +819,69 @@ describe('cnpjsCategoria no backup', () => {
     expect(r.cnpjsCategoria.map((i) => i.id).sort()).toEqual(['b', 'c']);
   });
 });
+
+function bancoComReserva(reservaCent: unknown) {
+  return {
+    id: 'bk1', boxId: 'b1', nome: 'Banco Um', ordem: 0, saldoDeclaradoCent: null, dataSaldoDeclarado: null,
+    criadoEm: 'x', alteradoEm: '2026-01-01T00:00:00Z', reservaCent,
+  };
+}
+
+function backupComBanco(banco: unknown) {
+  const d = dados() as unknown as Record<string, unknown>;
+  d.bancos = [banco];
+  return { app: 'flow', schema: 7, exportadoEm: '2026-08-01T00:00:00.000Z', dados: d };
+}
+
+describe('reserva do banco no backup', () => {
+  it('round-trip: gerar, serializar e validar mantém reservaCent', () => {
+    const d = dados();
+    d.bancos = [bancoComReserva(30000) as unknown as Dados['bancos'][number]];
+    const volta = validarBackup(JSON.parse(JSON.stringify(gerarBackup(d))));
+    expect(volta.dados.bancos[0].reservaCent).toBe(30000);
+  });
+
+  it('backup antigo, de banco sem o campo, importa como sem reserva', () => {
+    const { reservaCent: _omitido, ...semCampo } = bancoComReserva(undefined);
+    const volta = validarBackup(backupComBanco(semCampo));
+    expect(volta.dados.bancos[0].reservaCent).toBeUndefined();
+  });
+
+  it('aceita reservaCent nulo e zero', () => {
+    expect(validarBackup(backupComBanco(bancoComReserva(null))).dados.bancos[0].reservaCent).toBeNull();
+    expect(validarBackup(backupComBanco(bancoComReserva(0))).dados.bancos[0].reservaCent).toBe(0);
+  });
+
+  it.each([
+    ['negativa', -1],
+    ['não inteira', 10.5],
+    ['texto', '30000'],
+    ['booleano', true],
+    ['objeto', { cent: 30000 }],
+    ['lista', [30000]],
+  ])('recusa reserva %s', (_nome, valor) => {
+    expect(() => validarBackup(backupComBanco(bancoComReserva(valor))))
+      .toThrow(/reserva de banco inválida/);
+  });
+
+  it('banco nulo ou que não é objeto não quebra a checagem da reserva', () => {
+    expect(() => validarBackup(backupComBanco(null))).not.toThrow(/reserva/);
+    expect(() => validarBackup(backupComBanco('x'))).not.toThrow(/reserva/);
+  });
+
+  it('mesclar leva a reserva do banco do backup quando ele é mais novo', () => {
+    const atual = dados();
+    atual.bancos = [{ ...bancoComReserva(10000), alteradoEm: '2026-01-01T00:00:00Z' } as unknown as Dados['bancos'][number]];
+    const doBackup = dados();
+    doBackup.bancos = [{ ...bancoComReserva(30000), alteradoEm: '2026-06-01T00:00:00Z' } as unknown as Dados['bancos'][number]];
+    expect(mesclar(atual, doBackup).bancos[0].reservaCent).toBe(30000);
+  });
+
+  it('mesclar mantém a reserva local quando ela é mais nova', () => {
+    const atual = dados();
+    atual.bancos = [{ ...bancoComReserva(10000), alteradoEm: '2026-07-01T00:00:00Z' } as unknown as Dados['bancos'][number]];
+    const doBackup = dados();
+    doBackup.bancos = [{ ...bancoComReserva(30000), alteradoEm: '2026-06-01T00:00:00Z' } as unknown as Dados['bancos'][number]];
+    expect(mesclar(atual, doBackup).bancos[0].reservaCent).toBe(10000);
+  });
+});

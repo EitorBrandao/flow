@@ -1,0 +1,1 @@
+- Os botões de escolha em linha, como Visão, Conferir e Pendentes ou Uma vez, Parcelado e Todo mês, ficaram mais altos e mais fáceis de tocar.
