@@ -960,3 +960,43 @@ describe('selo da box na lista', () => {
     expect(screen.queryByText(/mercado/)).not.toBeInTheDocument();
   });
 });
+
+describe('reserva por banco no Fluxo', () => {
+  const plano = (s: string) => s.replace(/\s/g, ' ');
+
+  async function comReserva() {
+    const { box } = await seedBoxComCategoria(); // saldo inicial 1.000,00 desde 2025-01-01
+    const banco = await repo.salvarBanco({ boxId: box.id, nome: 'Azul', ordem: 0 });
+    await repo.atualizarBanco(banco.id, { reservaCent: 30000 });
+    await useApp.getState().iniciar();
+    useApp.setState({ boxSel: box.id, hoje: '2026-07-05' });
+    return { box };
+  }
+
+  it('a prévia do gráfico mostra o disponível e "Reservado" (1.000,00 − 300,00 = 700,00)', async () => {
+    await comReserva();
+    const { container } = render(<TelaFluxo />);
+    await abrirGrafico();
+    const previa = container.querySelector('.grafico-previa-saldo') as HTMLElement;
+    expect(plano(previa.querySelector('.saldo-grande')?.textContent ?? '')).toBe(plano(formatarBRL(70000)));
+    expect(plano(previa.textContent ?? '')).toContain(plano(`Reservado: ${formatarBRL(30000)}`));
+  });
+
+  it('sem reserva a prévia não mostra a linha "Reservado"', async () => {
+    const { box } = await seedBoxComCategoria();
+    await useApp.getState().iniciar();
+    useApp.setState({ boxSel: box.id, hoje: '2026-07-05' });
+    const { container } = render(<TelaFluxo />);
+    await abrirGrafico();
+    const previa = container.querySelector('.grafico-previa-saldo') as HTMLElement;
+    expect(plano(previa.querySelector('.saldo-grande')?.textContent ?? '')).toBe(plano(formatarBRL(100000)));
+    expect(previa.textContent).not.toMatch(/Reservado/);
+  });
+
+  it('o saldo do dia na Lista usa o disponível', async () => {
+    await comReserva();
+    const { container } = render(<TelaFluxo />);
+    const dia = container.querySelector('.cabecalho-dia.dia-hoje .total-dia') as HTMLElement;
+    expect(plano(dia.textContent ?? '')).toBe(plano(formatarBRL(70000)));
+  });
+});

@@ -3,6 +3,7 @@ import * as repo from '../db/repo';
 import { dataComDia, formatarDataBR, mesAbreviado, mesDe, ultimoDiaDoMes } from '../domain/dates';
 import { cenarioDaVisao } from '../domain/cenarios';
 import { projetarBoxes, type DiaSaldo } from '../domain/projection';
+import { descontarReserva, reservaDaVisao } from '../domain/reserva';
 import { estenderRecorrencias, extremosPossiveis, larguraColunaValor, periodoPadrao, primeiroDiaNegativo, resumoMensal, type LinhaMes, type PeriodoSimulacao } from '../domain/simulacao';
 import { agoraISO, novoId, type ID, type ISODate } from '../domain/types';
 import { boxIdEfetivo, boxIdsSelecionadas, cenariosLigados, useApp } from '../state/store';
@@ -26,6 +27,7 @@ export default function SimuladorFluxo() {
   const calc = useMemo(() => {
     if (!dados) return null;
     const ids = boxIdsSelecionadas(dados, boxSel);
+    const reserva = reservaDaVisao(dados.bancos, ids);
     const p = periodo ?? periodoPadrao(hoje, dados.config.horizonteProjecao);
 
     // Calcula o fim do período e estende as recorrências
@@ -37,10 +39,11 @@ export default function SimuladorFluxo() {
     // Mantém pelo menos o horizonte do app
     const horizonte = fim > dados.config.horizonteProjecao ? fim : dados.config.horizonteProjecao;
 
-    const serieDe = (ligados: ReadonlySet<ID>) => projetarBoxes(ids, {
+    // A série é a do disponível: a projeção real menos a reserva dos bancos da visão.
+    const serieDe = (ligados: ReadonlySet<ID>) => descontarReserva(projetarBoxes(ids, {
       boxes: dados.boxes, categorias: dados.categorias, lancamentos: [...dados.lancamentos, ...extras],
       cenariosLigados: ligados, horizonte,
-    });
+    }), reserva);
     // O aviso de saldo negativo olha dia a dia, dentro do período: o saldo de fim de mês pode
     // estar positivo e o do meio dele, não (mesma leitura do gráfico).
     const negativoDe = (serie: DiaSaldo[]) =>

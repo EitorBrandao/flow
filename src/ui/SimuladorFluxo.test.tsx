@@ -656,3 +656,39 @@ describe('Novo cenário atrás de um botão', () => {
     expect(screen.getByRole('button', { name: 'Novo cenário' })).toBeInTheDocument();
   });
 });
+
+it('a reserva desconta o saldo de todos os meses: "sem" 1.000,00 − 300,00 = 700,00 e "com" 700,00 − 300,00 = 400,00', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    vi.setSystemTime(new Date('2026-09-15T10:00:00'));
+    const { box, casa } = await preparar();
+    const banco = await repo.salvarBanco({ boxId: box.id, nome: 'Azul', ordem: 0 });
+    await repo.atualizarBanco(banco.id, { reservaCent: 30000 });
+    await cenarioCom('Geladeira', true, { boxId: box.id, categoriaId: casa.id, data: '2026-10-10', valor: 30000 });
+    render(<SimuladorFluxo />);
+    const resumo = screen.getByRole('region', { name: 'Cenários ligados' });
+    const tabela = within(resumo).getByRole('table');
+    const out = within(linhaDoMes(tabela, 'out/26')).getAllByRole('cell');
+    expect(out[1]).toHaveTextContent('400,00');   // com: 100000 − 30000 − 30000
+    expect(out[2]).toHaveTextContent(/^300,00$/); // diferença: a reserva não muda a diferença
+    expect(out[3]).toHaveTextContent('700,00');   // sem: 100000 − 30000
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('a reserva faz o aviso de negativo disparar: 1.000,00 − 300,00 − 800,00 = −100,00 em 10/10', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    vi.setSystemTime(new Date('2026-09-15T10:00:00'));
+    const { box, casa } = await preparar();
+    const banco = await repo.salvarBanco({ boxId: box.id, nome: 'Azul', ordem: 0 });
+    await repo.atualizarBanco(banco.id, { reservaCent: 30000 });
+    await cenarioCom('Carro', true, { boxId: box.id, categoriaId: casa.id, data: '2026-10-10', valor: 80000 });
+    render(<SimuladorFluxo />);
+    const resumo = screen.getByRole('region', { name: 'Cenários ligados' });
+    expect(within(resumo).getByText(/o saldo fica negativo em 10\/10/)).toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
+});

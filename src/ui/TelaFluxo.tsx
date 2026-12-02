@@ -8,6 +8,7 @@ import { ajustesDoCartao, calcularFaturas, type Fatura } from '../domain/fatura'
 import { classeEfeito, efeitoNoSaldo, formatarBRL, formatarSaldo } from '../domain/money';
 import { notaExibivel } from '../domain/notas';
 import { projetarBoxes } from '../domain/projection';
+import { descontarReserva, reservaDaVisao } from '../domain/reserva';
 import type { Lancamento } from '../domain/types';
 import { boxIdsSelecionadas, cenariosLigados, useApp, type AbaFluxo } from '../state/store';
 import BalanceChart from './BalanceChart';
@@ -60,11 +61,14 @@ export default function TelaFluxo() {
   const ids = dados ? boxIdsSelecionadas(dados, boxSel) : [];
   const ligados = dados ? cenariosLigados(dados, boxSel) : new Set<string>();
 
+  // Uma vez por render: o desconto da série e a linha "Reservado" usam o mesmo valor.
+  const reserva = dados ? reservaDaVisao(dados.bancos, ids) : 0;
+  // A série mostrada é a do disponível: a projeção real sem a reserva dos bancos da visão.
   const serie = useMemo(
-    () => dados ? projetarBoxes(ids, {
+    () => dados ? descontarReserva(projetarBoxes(ids, {
       boxes: dados.boxes, categorias: dados.categorias, lancamentos: dados.lancamentos,
       cenariosLigados: ligados, horizonte: dados.config.horizonteProjecao,
-    }) : [],
+    }), reserva) : [],
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [dados, boxSel],
   );
@@ -185,6 +189,9 @@ export default function TelaFluxo() {
                 <span className={`saldo-grande ${deHoje.saldoEfetivo < 0 ? 'negativo' : 'positivo'}`}>
                   {formatarSaldo(deHoje.saldoEfetivo)}
                 </span>
+                {reserva > 0 && (
+                  <span className="sub">Reservado: <strong>{formatarBRL(reserva)}</strong></span>
+                )}
               </div>
             )}
             <BalanceChart serie={serie} hoje={hoje} altura={320} mostrarCenarios={ligados.size > 0} rotuloMinMax="no período" />
