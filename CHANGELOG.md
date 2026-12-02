@@ -3,6 +3,19 @@
 Histórico de versões do Flow. Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/),
 com uma seção por versão contendo apenas o que foi **Adicionado**, **Alterado** ou **Removido**.
 
+## [0.77.0] - 2026-12-01
+
+### Adicionado
+
+- Reserva por banco: em Ajustes → Bancos, informe o valor que fica sempre parado num banco.
+  - O Flow não conta a reserva como dinheiro disponível: o Saldo hoje, a projeção, os gráficos, o saldo por dia do Fluxo e o Simular mostram o saldo menos a reserva.
+  - A tela Hoje e o Fluxo mostram quanto está reservado, e a tela Hoje avisa quando um banco fica abaixo da reserva. No modo Avançado, o aviso tem um atalho para a conferência.
+  - A conferência não muda: ela continua comparando o total real.
+
+### Alterado
+
+- Os botões de escolha em linha, como Visão, Conferir e Pendentes ou Uma vez, Parcelado e Todo mês, ficaram mais altos e mais fáceis de tocar.
+
 ## [0.76.0] - 2026-12-01
 
 ### Alterado

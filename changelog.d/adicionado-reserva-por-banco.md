@@ -1,4 +1,0 @@
-- Reserva por banco: em Ajustes → Bancos, informe o valor que fica sempre parado num banco.
-  - O Flow não conta a reserva como dinheiro disponível: o Saldo hoje, a projeção, os gráficos, o saldo por dia do Fluxo e o Simular mostram o saldo menos a reserva.
-  - A tela Hoje e o Fluxo mostram quanto está reservado, e a tela Hoje avisa quando um banco fica abaixo da reserva. No modo Avançado, o aviso tem um atalho para a conferência.
-  - A conferência não muda: ela continua comparando o total real.
