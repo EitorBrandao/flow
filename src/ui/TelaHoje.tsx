@@ -8,6 +8,7 @@ import { estadoBackup, SUFIXO_MUDANCAS_BACKUP } from '../domain/estadoBackup';
 import { classeEfeito, classeSaldo, efeitoNoSaldo, formatarBRL, formatarSaldo } from '../domain/money';
 import { notaExibivel } from '../domain/notas';
 import { saldosPorBox } from '../domain/saldoPorBox';
+import { bancosAbaixoDaReserva, descontarReserva, reservaDaVisao } from '../domain/reserva';
 import type { Banco, Box, Dados, ISODate, Lancamento } from '../domain/types';
 import { ANTECEDENCIA_PENDENTE_DIAS, pendentes, projetarBoxes } from '../domain/projection';
 import { boxIdsSelecionadas, cenariosLigados, estadoPrimeiroUso, useApp } from '../state/store';
@@ -463,10 +464,24 @@ export default function TelaHoje() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [dados, boxSel, hoje],
   );
+  // O disponível: a mesma série, sem a reserva. A conferência segue com `serie` e `deHoje`, reais.
+  const serieDisp = useMemo(
+    () => dados ? descontarReserva(serie, reservaDaVisao(dados.bancos, ids)) : [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [serie, dados, boxSel],
+  );
   if (!dados) return null;
 
   const deHoje = serie.filter((s) => s.data <= hoje).at(-1);
-  const janela = serie.filter((s) => s.data >= addDias(hoje, -7) && s.data <= addDias(hoje, 28));
+  const janela = serieDisp.filter((s) => s.data >= addDias(hoje, -7) && s.data <= addDias(hoje, 28));
+  const reserva = reservaDaVisao(dados.bancos, ids);
+  // Disponível de hoje: mesma regra de `deHoje`, sobre a série descontada.
+  const deHojeDisp = serieDisp.filter((s) => s.data <= hoje).at(-1);
+  const emReposicao = bancosAbaixoDaReserva(ids, dados);
+  // Na visão casa, o disponível de cada box: o saldo dela menos a reserva dos bancos dela.
+  const saldosBoxesDisp = saldosBoxes.map((s) => ({
+    ...s, saldoEfetivo: s.saldoEfetivo - reservaDaVisao(dados.bancos, [s.boxId]),
+  }));
   const fila = pendentes(dados.lancamentos.filter((l) => ids.includes(l.boxId)), hoje);
   const nomeCat = (id: string) => dados.categorias.find((c) => c.id === id)?.nome ?? '?';
   const tipoCat = (id: string) => dados.categorias.find((c) => c.id === id)?.tipo ?? 'gasto';
@@ -606,12 +621,31 @@ export default function TelaHoje() {
           <PrimeiroUso />
         ) : (
           <>
+            {emReposicao.length > 0 && (
+              <div className="card pendentes-resumo">
+                <div className="secao">
+                  <span className="rotulo">Reserva · repor</span>
+                  {!simples && (
+                    <button type="button" className="acao pendentes-resumo-ver" onClick={() => setAbaHoje('conferir')}>
+                      Ver a conferência →
+                    </button>
+                  )}
+                </div>
+                {emReposicao.map(({ banco, faltaCent }) => (
+                  <div className="pendentes-resumo-linha" key={banco.id}>
+                    <span className="cresce">
+                      {`${banco.nome} está ${formatarBRL(faltaCent)} abaixo da reserva — transfira para repor.`}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="card">
               <p className="rotulo" style={{ margin: 0 }}>
                 Saldo hoje · {boxSel === 'casa' ? 'casa' : dados.boxes.find((b) => b.id === boxSel)?.nome}
               </p>
               {(() => {
-                const saldoHoje = deHoje?.saldoEfetivo ?? 0;
+                const saldoHoje = deHojeDisp?.saldoEfetivo ?? 0;
                 const [reais, centavos] = formatarSaldo(saldoHoje).split(',');
                 return (
                   <p className={`saldo-grande${saldoHoje < 0 ? ' negativo' : ''}`} style={{ margin: '4px 0' }}>
@@ -619,9 +653,14 @@ export default function TelaHoje() {
                   </p>
                 );
               })()}
-              {saldosBoxes.length >= 2 && (
+              {reserva > 0 && (
+                <p className="sub" style={{ margin: 0 }}>
+                  Reservado: <strong>{formatarBRL(reserva)}</strong>
+                </p>
+              )}
+              {saldosBoxesDisp.length >= 2 && (
                 <div className="lista" style={{ gap: 6, margin: '8px 0' }}>
-                  {saldosBoxes.map((s) => (
+                  {saldosBoxesDisp.map((s) => (
                     <div className="linha-topo" key={s.boxId}>
                       <span className="sub cresce">{s.nome}</span>
                       <strong className={classeSaldo(s.saldoEfetivo)}>{formatarSaldo(s.saldoEfetivo)}</strong>
@@ -631,7 +670,7 @@ export default function TelaHoje() {
               )}
               {(() => {
                 const fim = janela.at(-1);
-                const delta = fim && deHoje ? fim.saldoProjetado - deHoje.saldoEfetivo : null;
+                const delta = fim && deHojeDisp ? fim.saldoProjetado - deHojeDisp.saldoEfetivo : null;
                 if (delta == null || delta === 0) return null;
                 return (
                   <span className={`delta ${delta > 0 ? 'pos' : 'neg'}`}>
@@ -639,10 +678,10 @@ export default function TelaHoje() {
                   </span>
                 );
               })()}
-              {deHoje && deHoje.saldoProjetado !== deHoje.saldoEfetivo && (
+              {deHojeDisp && deHojeDisp.saldoProjetado !== deHojeDisp.saldoEfetivo && (
                 <p className="sub" style={{ margin: 0 }}>
-                  projetado: <strong className={classeSaldo(deHoje.saldoProjetado)}>
-                    {formatarSaldo(deHoje.saldoProjetado)}
+                  projetado: <strong className={classeSaldo(deHojeDisp.saldoProjetado)}>
+                    {formatarSaldo(deHojeDisp.saldoProjetado)}
                   </strong>
                 </p>
               )}
