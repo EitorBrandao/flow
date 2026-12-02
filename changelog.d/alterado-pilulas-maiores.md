@@ -1,0 +1,1 @@
+- Pílulas de escolha ficaram mais altas, mais fáceis de tocar.
