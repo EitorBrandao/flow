@@ -51,6 +51,12 @@ Só o significado de produto; os campos estão em `src/domain/types.ts`.
   agregação; faturas antigas desse cartão, se não tiverem `bancoId` gravado diretamente,
   ficam em "sem banco" — isso causa uma divergência entre o filtro por banco e os totais do
   cartão em meses antigos.
+  **Reserva** (`Banco.reservaCent`, opcional): valor fixo que fica sempre parado no banco. São
+  centavos inteiros, sempre maiores ou iguais a zero. Ausente, `null` e `0` significam sem
+  reserva. A gravação (`salvarBanco` e `atualizarBanco`, `src/db/repo.ts`) troca `0` por `null`
+  e recusa valor negativo ou não inteiro. O campo não é indexado: o schema Dexie não mudou. Uma
+  box sem bancos não tem reserva. O backup leva o campo junto com a linha de `bancos`, e
+  `validarBackup` recusa valor negativo ou não inteiro.
 - **Categoria** — rótulo de ganho/gasto dentro de uma box, com `ordem` (posição definida
   pelo usuário em Ajustes) e `arquivada` (fica fora das listas de seleção, mas seu
   histórico continua contando nos agregados). A ordem de exibição não é `ordem` cru: é
@@ -423,11 +429,45 @@ não exibe diferença alguma. "Informou zero" e "não informou" são estados dif
 faria a tela acusar um descasamento do tamanho do saldo inteiro só porque o usuário ainda não
 digitou.
 
+**A reserva não entra na conferência.** A conferência compara o total real dos bancos com o
+total real do Flow. `ConferenciaSaldo`, `ConferenciaBancos` e `ConferenciaCasa` recebem o saldo
+real, nunca o disponível. O dinheiro reservado continua no banco, e o banco o mostra. Descontá-lo
+de um lado só criaria uma diferença que não existe.
+
 **Só é gravado o banco cujo valor mudou de fato.** `CampoValor` zera o próprio buffer no
 primeiro foco (comportamento deliberado, usado em toda a base), então "marcar como editado
 quando o `onChange` disparar" faria encostar num campo zerar um saldo já gravado. A decisão
 usa o valor final comparado ao persistido, descartando esse primeiro `onChange`; alternar o
 sinal `+/−` também conta como edição. Há testes para os três caminhos.
+
+## Reserva por banco (`src/domain/reserva.ts`)
+
+**Disponível = saldo real − soma das reservas dos bancos da visão.** A projeção
+(`projetarBoxes`) e o saldo por box (`saldosPorBox`) seguem reais. A reserva é descontada só na
+exibição: `descontarReserva` recebe a série que `projetarBoxes` devolve.
+
+- `reservaDaVisao(bancos, boxIds)` soma as reservas dos bancos das boxes da visão. Na casa, são
+  todas as boxes.
+- `descontarReserva(serie, reservaCent)` subtrai a reserva de `saldoEfetivo`, `saldoProjetado`
+  e `saldoComCenarios`, em todos os dias, inclusive os passados. A reserva é constante, então o
+  gráfico não salta no dia em que ela foi criada. Com reserva `0`, devolve a própria série. O
+  disponível pode ficar negativo.
+- `bancosAbaixoDaReserva(boxIds, dados)` lista os bancos com reserva cujo saldo calculado
+  (`saldoCalculadoBanco`, o mesmo de Ajustes → Bancos) é menor que a reserva. Devolve também
+  quanto falta. Banco sem saldo informado não entra: sem saldo não há como comparar.
+
+Mostram o disponível: o card Saldo hoje, o projetado, o delta, o gráfico e o saldo de cada box
+na visão casa, na tela Hoje; o Saldo hoje, o gráfico, o gráfico expandido e o saldo por dia do
+Fluxo; a tabela mensal, o menor saldo e o aviso de saldo negativo do Simular.
+
+Mostram o saldo real: a conferência, o saldo calculado de cada banco, o dossiê e as
+transferências entre bancos e entre boxes. A reserva vale nos modos Simples e Avançado: os
+números do app não mudam com o modo.
+
+O aviso de reposição usa `saldoCalculadoBanco` sem corte por data. Ele conta os lançamentos
+efetivos depois da data do saldo informado e ignora previstos e cenários. Ele não mostra o que
+ainda vai cair no banco: uma previsão por banco exige uma projeção por banco, que o Flow ainda
+não tem.
 
 ## Backup e merge (`src/backup/backup.ts`)
 

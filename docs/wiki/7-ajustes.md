@@ -49,6 +49,8 @@ Serve para conferir: a tela Hoje passa a mostrar uma linha por banco, e a difere
 
 Cada banco mostra o saldo, a data em que você o informou e quantos cartões estão vinculados a ele. Com dois ou mais bancos na box, um deles é o **padrão**: aparece com o selo "padrão" e vem marcado em todo lançamento novo. Toque em "Tornar padrão" para trocar. Excluir um banco desliga o vínculo dos cartões, dos lançamentos e das recorrências que apontavam para ele — nada é apagado.
 
+**Reserva (opcional).** Ao editar um banco, o campo "Reserva (opcional)" guarda um valor que fica sempre naquele banco, como um piso para pagar as assinaturas, por exemplo. O Flow não conta esse valor como disponível. O Saldo hoje, a projeção, os gráficos, o saldo por dia do Fluxo e o Simular mostram o saldo real menos a soma das reservas dos bancos da visão. Na lista, o banco com reserva mostra "Reserva: R$ X" abaixo do saldo. Para tirar a reserva, deixe o campo vazio. A [[conferência]] não muda: ela compara o saldo real dos bancos com o saldo real do Flow.
+
 No editor de lançamento, a fatura paga, o previsto de recorrência e a transferência não trocam de banco: a fatura segue o banco do cartão e o previsto segue a regra da recorrência.
 
 **Obrigatórios:** nome. **Têm padrão:** box (a selecionada no topo; na visão casa, a box "casa"), saldo (não informado).
