@@ -56,7 +56,8 @@ Entre tarefas, rode o grupo afetado. A suíte completa (`npm test`) roda antes d
 | `src/importar/` | `npm run test:importar` + `npm run test:afetados` (a tela Importar usa o módulo) |
 | `src/ui/`, `src/App.tsx`, `src/styles.css` | `npm run test:ui` |
 | `docs/wiki/` | `npm run test:ui` |
-| `CHANGELOG.md`, `package.json` | `npm run test:ui` (o teste de versão lê os dois) |
+| `CHANGELOG.md`, versão ou scripts do `package.json` | `npm run test:ui` (o teste de versão lê os dois) |
+| dependência no `package.json` ou `package-lock.json` | `npm test` (afeta todos os testes) |
 | `docs/dossie/`, `src/dossie/` | `npm run test:dossie` |
 | `scripts/`, `.claude/hooks/` | `npm run test:scripts` |
 | `vite.config.ts`, `src/test-setup.ts` | `npm test` (afetam todos os testes) |
