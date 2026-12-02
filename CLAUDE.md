@@ -53,12 +53,13 @@ Entre tarefas, rode o grupo afetado. A suíte completa (`npm test`) roda antes d
 |---|---|
 | `src/domain/`, `src/state/` | `npm run test:dominio` + `npm run test:afetados` (o domínio alimenta a UI) |
 | `src/db/`, `src/backup/` | `npm run test:dados` + `npm run test:afetados` |
-| `src/importar/` | `npm run test:importar` |
+| `src/importar/` | `npm run test:importar` + `npm run test:afetados` (a tela Importar usa o módulo) |
 | `src/ui/`, `src/App.tsx`, `src/styles.css` | `npm run test:ui` |
 | `docs/wiki/` | `npm run test:ui` |
 | `CHANGELOG.md`, `package.json` | `npm run test:ui` (o teste de versão lê os dois) |
 | `docs/dossie/`, `src/dossie/` | `npm run test:dossie` |
 | `scripts/`, `.claude/hooks/` | `npm run test:scripts` |
+| `vite.config.ts`, `src/test-setup.ts` | `npm test` (afetam todos os testes) |
 
 Na dúvida, rode `npm run test:afetados`. Ele não vê o que um teste lê do disco nem o que roda como processo. Por isso a tabela existe.
 
