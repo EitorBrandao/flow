@@ -161,7 +161,7 @@ Opus e Fable gerenciam. Sonnet e Haiku executam.
 
 - **Gerente (Opus ou Fable).** O gerente conversa com o usuário e planeja. Ele divide o trabalho em tarefas e despacha os subagentes. Ele revisa o diff e a saída dos comandos. Quando algo está errado, ele devolve a tarefa ao executor. Ele entrega a parte final: merge, release, deploy e relatório. O gerente não edita código e não escreve teste.
 - **Executor (Sonnet ou Haiku).** O executor faz todo o trabalho de consultor. Ele edita código e escreve testes. Ele roda a suíte. Ele procura arquivos e lê documentação. Ele monta mockups, roda a varredura com Playwright e investiga bugs.
-- **Sessão principal em Sonnet ou Haiku.** Nesse caso, a sessão executa, mas não revisa a si mesma. A revisão final e a auditoria do diff vão para um subagente com `model: opus`.
+- **Sessão principal em Sonnet ou Haiku.** Nesse caso, a sessão executa, mas não revisa a si mesma. A revisão final vai para o advisor ou para um subagente com `model: opus`, nunca para os dois.
 - **Fable não executa código do projeto.** Numa sessão Fable, até `npm test`, `npm run build`, `npm run release` e `npm run deploy` rodam num subagente executor. O Fable lê a saída e decide. Numa sessão Opus, o gerente pode rodar esses comandos de entrega e de verificação ele mesmo.
 - **Sempre a versão mais recente.** Todo despacho passa o parâmetro `model` explícito, com o alias da família: `sonnet`, `haiku`, `opus` ou `fable`. O alias aponta sempre para a versão mais recente. Nunca fixe um ID de versão antiga. Isso vale também para o `agent()` dos workflows. Os IDs atuais estão no bloco de ambiente de cada sessão.
 
